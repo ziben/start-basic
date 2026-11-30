@@ -5,7 +5,6 @@ export * from './features/i18n'
 export * from './features/audit'
 export * from '~/modules/rbac'
 export * from '~/modules/system-config'
-export * from './features/ai-chat'
 export * from './features/module-diagnostics'
 export * from './shared/hooks/use-translation'
 

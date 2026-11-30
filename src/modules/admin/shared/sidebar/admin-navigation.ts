@@ -36,7 +36,6 @@ export const adminNavigationGroups: NavGroup[] = [
   {
     title: '业务管理',
     items: [
-      { title: 'AI 会话管理', url: '/admin/ai-chat', icon: 'Bot' },
       { title: '支付订单', url: '/admin/payment/orders', icon: 'CreditCard' },
     ],
   },

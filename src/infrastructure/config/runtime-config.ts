@@ -15,16 +15,4 @@ export async function refreshRuntimeConfig(): Promise<{ refreshedAt: number }> {
   return runtimeConfigStore.refresh()
 }
 
-export function getPublicRuntimeConfig(): Pick<
-  RuntimeConfigShape,
-  'ai.enabled' | 'ai.provider' | 'ai.model' | 'ai.systemPrompt'
-> {
-  return {
-    'ai.enabled': getRuntimeConfig('ai.enabled'),
-    'ai.provider': getRuntimeConfig('ai.provider'),
-    'ai.model': getRuntimeConfig('ai.model'),
-    'ai.systemPrompt': getRuntimeConfig('ai.systemPrompt'),
-  }
-}
-
 export type { RuntimeConfigKey, RuntimeConfigShape }

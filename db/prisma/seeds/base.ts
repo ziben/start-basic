@@ -39,21 +39,6 @@ const runtimeConfigSeedItems: RuntimeConfigSeedItem[] = [
     description: '日志记录的请求体最大字节数',
   },
   {
-    key: 'ai.enabled',
-    value: JSON.stringify(false),
-    description: '是否启用 AI 功能',
-  },
-  {
-    key: 'ai.provider',
-    value: JSON.stringify('gemini'),
-    description: 'AI 提供商（gemini/openai）',
-  },
-  {
-    key: 'ai.model',
-    value: JSON.stringify('gemini-3-flash-preview'),
-    description: '默认 AI 模型',
-  },
-  {
     key: 'auth.trustedOrigins',
     value: JSON.stringify([]),
     description: 'Better Auth 可信来源（字符串数组）',
