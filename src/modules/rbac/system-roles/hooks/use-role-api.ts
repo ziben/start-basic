@@ -124,7 +124,7 @@ export function useAssignRoleNavGroups() {
     mutationFn: async ({ id, navGroupIds }: { id: string; navGroupIds: string[] }) => {
       return await assignRoleNavGroupsFn({ data: { id, navGroupIds } })
     },
-    onSuccess: (_, variables) => {
+    onSuccess: (_, _variables) => {
       queryClient.invalidateQueries({ queryKey: roleQueryKeys.all })
       queryClient.invalidateQueries({ queryKey: sidebarQueryKeys.all })
     },

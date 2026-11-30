@@ -1,5 +1,3 @@
-import type { AppModule } from '../core/module-registry'
-
 export type ModuleDiagnosticsExportGroup = { name: string; keys: string[] }
 export type ModuleDiagnosticsItem = {
   key: string

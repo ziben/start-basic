@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { Activity, ArrowRight, Globe, Timer, Monitor } from 'lucide-react'
+import { Activity, ArrowRight, Timer, Monitor } from 'lucide-react'
 
 export function HomepagePC() {
   return (

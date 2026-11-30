@@ -100,7 +100,6 @@ export type UpdateSystemConfigPayload = {
 }
 
 export function useUpdateSystemConfig() {
-  const qc = useQueryClient()
   const { getOptimisticMutationOptions } = useSystemConfigsOptimisticUpdate()
 
   return useMutation({
@@ -118,7 +117,6 @@ export function useUpdateSystemConfig() {
 // ─── Delete ───────────────────────────────────────────────────────────────────
 
 export function useDeleteSystemConfig() {
-  const qc = useQueryClient()
   const { getOptimisticMutationOptions } = useSystemConfigsOptimisticUpdate()
 
   return useMutation({

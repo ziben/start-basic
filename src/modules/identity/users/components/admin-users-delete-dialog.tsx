@@ -1,5 +1,5 @@
 import { type ReactElement } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { getErrorMessage } from '@/shared/lib/error-handler'
 import { toast } from 'sonner'
 import { bulkDeleteUsersFn } from '~/modules/identity/users/server-fns/user.fn'

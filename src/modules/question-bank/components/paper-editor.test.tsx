@@ -72,6 +72,7 @@ describe('paper editor and print versions', () => {
         sections: [{ title: '一、试题', items: [{ id: 'item', questionId: 'q1', score: 3.25, answerLines: 2 }] }],
       })
     )
+    await waitFor(() => expect(navigate).toHaveBeenCalled())
   })
   it('requires confirmation to leave changed scores and keeps them when canceled', () => {
     const onCancel = vi.fn()
@@ -106,7 +107,7 @@ describe('paper editor and print versions', () => {
     expect(blocker.mock.calls.at(-1)![0].shouldBlockFn()).toBe(true)
     expect(navigate).not.toHaveBeenCalled()
   })
-  it('preserves local edits when a background refetch returns another version', () => {
+  it('preserves local edits when a background refetch returns another version', async () => {
     const view = render(<PaperEditor initial={draft()} onCancel={() => {}} />)
     fireEvent.change(screen.getByLabelText('试卷标题'), { target: { value: '本地未保存的标题' } })
     view.rerender(<PaperEditor initial={{ ...draft(), version: 2, title: '另一个窗口的新标题' }} onCancel={() => {}} />)
@@ -114,6 +115,7 @@ describe('paper editor and print versions', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('当前未保存内容已保留')
     fireEvent.click(screen.getByRole('button', { name: '保存试卷' }))
     expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ version: 1, title: '本地未保存的标题' }))
+    await waitFor(() => expect(navigate).toHaveBeenCalled())
   })
   it('loads a newer server version when there are no local changes', () => {
     const view = render(<PaperEditor initial={draft()} onCancel={() => {}} />)

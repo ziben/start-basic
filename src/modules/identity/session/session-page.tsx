@@ -18,7 +18,6 @@ import { dataTableFeatures, tableFeatures } from '~/shared/lib/tanstack-table'
 import {
   type ColumnDef,
   type VisibilityState,
-  flexRender,
   createFacetedRowModel,
   createFacetedUniqueValues,
   createSortedRowModel,
@@ -30,9 +29,6 @@ import { Checkbox } from '@/components/ui/checkbox'
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { DataTable, DataTableColumnHeader, DataTablePagination, DataTableToolbar } from '@/components/data-table'

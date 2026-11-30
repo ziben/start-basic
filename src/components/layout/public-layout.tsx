@@ -1,5 +1,4 @@
 import { Outlet } from '@tanstack/react-router'
-import { cn } from '@/shared/lib/utils'
 
 type PublicLayoutProps = {
   children?: React.ReactNode

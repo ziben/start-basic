@@ -192,38 +192,6 @@ export function wechatOAuth(options: WeChatOAuthOptions) {
     }
   }
 
-  const linkAccount = async (params: {
-    ctx: GenericEndpointContext
-    buildErrorRedirect: (err: string) => string
-    userId: string
-    providerUserId: string
-    openid: string
-    accessToken: string
-    refreshToken?: string
-    expiresIn?: number
-    scope?: string
-  }): Promise<void> => {
-    const { ctx, buildErrorRedirect, userId, providerUserId, openid, accessToken, refreshToken, expiresIn, scope } =
-      params
-    try {
-      await ctx.context.internalAdapter.linkAccount({
-        providerId: 'wechat',
-        accountId: providerUserId.toString(),
-        userId,
-        accessToken,
-        refreshToken,
-        idToken: openid,
-        accessTokenExpiresAt: expiresIn ? new Date(Date.now() + expiresIn * 1000) : undefined,
-        scope,
-      })
-    } catch (e) {
-      if (debug) {
-        console.error('[WeChat OAuth] Link account failed:', e)
-      }
-      throw ctx.redirect(buildErrorRedirect('unable_to_link_account'))
-    }
-  }
-
   const createOAuthUser = async (params: {
     ctx: GenericEndpointContext
     buildErrorRedirect: (err: string) => string

@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState, type ReactElement } from 'react'
+import { FormEvent, useState, type ReactElement } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { ClipboardList, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'

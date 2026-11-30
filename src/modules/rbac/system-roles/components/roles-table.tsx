@@ -8,7 +8,6 @@ import {
   createFacetedRowModel,
   createFacetedUniqueValues,
   useTable,
-  type VisibilityState,
 } from '~/shared/lib/tanstack-table'
 import { useRolesContext } from '../context/roles-context'
 import { useRolesQuery } from '../hooks/use-roles-query'

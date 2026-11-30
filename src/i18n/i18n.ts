@@ -17,7 +17,7 @@ async function loadRemoteLocale(lng: string) {
     // merge into i18n resources
     i18n.addResourceBundle(lng, 'translation', data, true, true)
     return true
-  } catch (e) {
+  } catch {
     // fallback to bundled resources
     return false
   }
@@ -27,7 +27,7 @@ const setHtmlLang = (lang: string) => {
   if (typeof document !== 'undefined') {
     try {
       document.documentElement.setAttribute('lang', lang)
-    } catch (e) {
+    } catch {
       // ignore
     }
   }

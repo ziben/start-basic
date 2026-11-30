@@ -23,6 +23,14 @@ vi.mock('@tanstack/react-start/client', () => ({
   createServerFn: createServerFnMock,
 }))
 
+if (typeof window !== 'undefined') {
+  Object.defineProperty(window, 'scrollTo', {
+    configurable: true,
+    writable: true,
+    value: vi.fn(),
+  })
+}
+
 if (typeof HTMLElement !== 'undefined') {
   Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
     configurable: true,

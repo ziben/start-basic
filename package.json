@@ -29,7 +29,7 @@
     "db:migrate": "pnpm run db:merge && pnpm exec prisma migrate dev",
     "db:deploy": "pnpm run db:merge && pnpm exec prisma migrate deploy",
     "db:seed": "pnpm exec prisma db seed",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings=0",
     "test": "vitest",
     "test:coverage": "vitest run --coverage",
     "baseline": "pnpm exec tsx scripts/quality-baseline.ts",

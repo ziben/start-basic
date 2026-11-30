@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { Trash2, CircleArrowUp, Download } from 'lucide-react'
+import { Trash2, CircleArrowUp } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
 import { bulkBanUsersFn } from '~/modules/identity/users/server-fns/user.fn'

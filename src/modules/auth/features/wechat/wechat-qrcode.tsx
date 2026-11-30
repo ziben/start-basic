@@ -153,7 +153,7 @@ export function WeChatQRCode({
  * 如果不想依赖微信官方 JS SDK，可以使用第三方库生成授权 URL 的二维码
  */
 export function WeChatQRCodeSimple({
-  authUrl,
+  authUrl: _authUrl,
   size = 200,
   className,
 }: {

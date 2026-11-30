@@ -56,12 +56,21 @@ export default defineConfig(({ command }) => ({
             codeSplitting: {
               groups: [
                 { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 30 },
-                { name: 'vendor-tanstack', test: /node_modules[\\/]@tanstack[\\/]/, priority: 25 },
+                {
+                  name: 'vendor-tanstack',
+                  test: /node_modules[\\/]@tanstack[\\/](react-router|router-core|react-query|query-core|react-table|table-core|react-virtual|virtual-core|react-router-ssr-query|router-ssr-query-core|history|store)[\\/]/,
+                  priority: 25,
+                },
                 { name: 'vendor-recharts', test: /node_modules[\\/](recharts|d3-.*)[\\/]/, priority: 20 },
                 {
                   name: 'vendor-ui',
                   test: /node_modules[\\/](radix-ui|@radix-ui|lucide-react|cmdk|vaul|sonner)[\\/]/,
                   priority: 15,
+                },
+                {
+                  name: 'vendor-data',
+                  test: /node_modules[\\/](zod|i18next|react-i18next|i18next-.*|seroval|seroval-plugins|date-fns|better-auth)[\\/]/,
+                  priority: 10,
                 },
               ],
             },
@@ -73,6 +82,10 @@ export default defineConfig(({ command }) => ({
   build: {
     chunkSizeWarningLimit: 500,
     rolldownOptions: {
+      checks: {
+        // TanStack Start serverFn handlers dynamically import src/shared/lib/db.ts to isolate Prisma from client bundles.
+        ineffectiveDynamicImport: false,
+      },
       external: (id) => {
         // 只排除 Prisma 引擎和 adapter，不排除生成的 client
         if (id.includes('@prisma/client') || id.includes('.prisma/client') || id.includes('@prisma/adapter-pg')) {

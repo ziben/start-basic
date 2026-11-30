@@ -2,7 +2,6 @@ import { useMemo } from 'react'
 import { formatDate } from '@/shared/lib/utils'
 import { Copy, MoreHorizontal, FileText, Activity } from 'lucide-react'
 import { toast } from 'sonner'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
 import { type ColumnDef } from '~/shared/lib/tanstack-table'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -19,7 +18,6 @@ import { type PaymentOrder } from '../data/schema'
 import { usePaymentOrdersContext } from './payment-orders-provider'
 
 export function usePaymentOrdersColumns(): ColumnDef<PaymentOrder>[] {
-  const { t } = useTranslation()
   const { setSelectedOrder, setDetailDialogOpen, setUpdateStatusDialogOpen } = usePaymentOrdersContext()
 
   const handleCopy = async (text: string) => {

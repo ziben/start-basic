@@ -1,12 +1,6 @@
 import { logger } from '@/shared/utils/logger'
 import { createMiddleware } from '@tanstack/react-start'
 
-type LogContext = {
-  clientTime?: Date
-  serverTime?: Date
-  durationToServer?: number
-}
-
 const enableClientTimingLog = import.meta.env.DEV || import.meta.env.VITE_ENABLE_CLIENT_TIMING_LOG === 'true'
 
 const preLogMiddleware = createMiddleware({ type: 'function' })

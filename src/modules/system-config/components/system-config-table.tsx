@@ -2,17 +2,14 @@ import { useEffect, useState } from 'react'
 import { AdminDataTable } from '@/modules/admin/shared/components/admin-data-table'
 import { useTableColumnVisibility } from '@/shared/hooks/use-table-column-visibility'
 import { type NavigateFn, useTableUrlState } from '@/shared/hooks/use-table-url-state'
-import { cn } from '@/shared/lib/utils'
 import { dataTableFeatures, tableFeatures } from '~/shared/lib/tanstack-table'
 import {
-  flexRender,
   createFilteredRowModel,
   createFacetedRowModel,
   createFacetedUniqueValues,
   createPaginatedRowModel,
   createSortedRowModel,
   useTable,
-  type VisibilityState,
 } from '~/shared/lib/tanstack-table'
 import { CATEGORY_OPTIONS, VALUE_TYPE_OPTIONS, type SystemConfig } from '../data/schema'
 import { useSystemConfigColumns } from './system-config-columns'

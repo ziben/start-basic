@@ -1,4 +1,4 @@
-import { type ReactElement, useEffect, useState } from 'react'
+import { type ReactElement, useEffect } from 'react'
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -109,7 +109,6 @@ type Props = {
 
 export function SystemConfigCreateDialog({ open, onClose }: Props): ReactElement {
   const createMutation = useCreateSystemConfig()
-  const [boolItems, setBoolItems] = useState<string[]>([])
 
   const form = useForm<CreateForm>({
     resolver: zodResolver(createFormSchema) as never,
@@ -137,7 +136,6 @@ export function SystemConfigCreateDialog({ open, onClose }: Props): ReactElement
   useEffect(() => {
     if (!open) {
       form.reset()
-      setBoolItems([])
     }
   }, [open, form])
 

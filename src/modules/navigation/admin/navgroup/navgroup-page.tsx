@@ -1,4 +1,3 @@
-import { ConfigDrawer } from '~/components/config-drawer'
 import { AppHeaderMain } from '~/components/layout/app-header-main'
 import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
 import { useNavgroups } from '~/modules/navigation/shared/navgroup/hooks/use-navgroup-api'
@@ -10,7 +9,7 @@ import { NavGroupsTable } from './components/navgroups-table'
 export function AdminNavGroups() {
   const { t } = useTranslation()
   // 使用hooks获取数据
-  const { data: navgroupList = [], isLoading, error } = useNavgroups()
+  const { data: navgroupList = [] } = useNavgroups()
 
   return (
     <NavGroupsProvider>

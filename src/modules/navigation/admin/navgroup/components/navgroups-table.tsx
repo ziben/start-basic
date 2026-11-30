@@ -100,8 +100,6 @@ function NavGroupsTableInner({ data, search, navigate, onReload, isReloading, is
     if (!isLoading && !errorState) ensurePageInRange(Math.max(1, pageCount))
   }, [isLoading, errorState, pageCount, ensurePageInRange])
 
-  const rows = table.getRowModel().rows
-
   return (
     <div className='flex min-h-0 flex-1 flex-col gap-4 max-sm:has-[div[role="toolbar"]]:mb-16'>
       <DataTableToolbar

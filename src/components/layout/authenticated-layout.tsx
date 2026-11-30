@@ -1,4 +1,3 @@
-import { Outlet } from '@tanstack/react-router'
 import { LayoutProvider } from '@/shared/context/layout-provider'
 import { SearchProvider } from '@/shared/context/search-provider'
 import { TabProvider } from '@/shared/context/tab-context'
@@ -15,7 +14,7 @@ type AuthenticatedLayoutProps = {
   children?: React.ReactNode
 }
 
-export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
+export function AuthenticatedLayout(_props: AuthenticatedLayoutProps) {
   const defaultOpen = getCookie('sidebar_state') !== 'false'
   return (
     <LayoutProvider>

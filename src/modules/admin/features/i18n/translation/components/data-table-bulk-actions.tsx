@@ -20,38 +20,6 @@ export function DataTableBulkActions<TData extends RowData>({ table }: DataTable
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const selectedRows = table.getFilteredSelectedRowModel().rows
 
-  const handleBulkStatusChange = (status: string) => {
-    const selectedTranslations = selectedRows.map((row) => row.original as Translation)
-    toast.promise(sleep(2000), {
-      loading: t('admin.translations.toast.updatingStatus.loading'),
-      success: () => {
-        table.resetRowSelection()
-        return t('admin.translations.toast.updatingStatus.success', {
-          status,
-          count: selectedTranslations.length,
-        })
-      },
-      error: t('admin.translations.toast.updatingStatus.error'),
-    })
-    table.resetRowSelection()
-  }
-
-  const handleBulkPriorityChange = (priority: string) => {
-    const selectedTranslations = selectedRows.map((row) => row.original as Translation)
-    toast.promise(sleep(2000), {
-      loading: t('admin.translations.toast.updatingPriority.loading'),
-      success: () => {
-        table.resetRowSelection()
-        return t('admin.translations.toast.updatingPriority.success', {
-          priority,
-          count: selectedTranslations.length,
-        })
-      },
-      error: t('admin.translations.toast.updatingPriority.error'),
-    })
-    table.resetRowSelection()
-  }
-
   const handleBulkExport = () => {
     const selectedTranslations = selectedRows.map((row) => row.original as Translation)
     toast.promise(sleep(2000), {

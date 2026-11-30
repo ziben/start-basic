@@ -1,7 +1,6 @@
 import { getRouteApi } from '@tanstack/react-router'
 import { QueryState } from '@/shared/components/query-state'
 import { toTableNavigate } from '@/shared/hooks/use-table-url-state'
-import { ConfigDrawer } from '~/components/config-drawer'
 import { AppHeaderMain } from '~/components/layout/app-header-main'
 import { useTranslations } from '~/modules/admin/features/i18n/translation/hooks/use-translation-api'
 import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'

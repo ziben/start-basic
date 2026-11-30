@@ -9,10 +9,6 @@ import { auth } from '~/modules/auth/shared/lib/auth'
  * Middleware to get user session and add to context.
  * Does NOT block unauthenticated requests - let route guards handle that.
  */
-type Session = NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>
-type SessionUser = Session['user']
-type AuthContext = { user: SessionUser | null }
-
 export const authMiddleware = createMiddleware({ type: 'request' }).server(async ({ next }) => {
   const request = getRequest()
   const headers = request?.headers

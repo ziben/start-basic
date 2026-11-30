@@ -7,8 +7,6 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
 import { dataTableFeatures, tableFeatures } from '~/shared/lib/tanstack-table'
 import {
-  type VisibilityState,
-  flexRender,
   createFacetedRowModel,
   createFacetedUniqueValues,
   useTable,

@@ -3,7 +3,6 @@
  * 用于在表单中选择部门，支持层级显示
  */
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import type { Department } from '~/modules/organization/departments/data/schema'
 import { useDepartmentsQuery } from '~/modules/organization/departments/hooks/use-departments-query'
 
 interface DepartmentSelectorProps {

@@ -4,7 +4,6 @@ import { WeChatLoginButton } from '@/modules/auth/features/wechat'
 import { Smartphone, ArrowLeft } from 'lucide-react'
 import { usePublicConfigs } from '~/modules/system-config/hooks/use-system-config-query'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
 export function MobileLoginPage() {
   const navigate = useNavigate()

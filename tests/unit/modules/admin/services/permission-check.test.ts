@@ -51,12 +51,6 @@ describe('permission-check', () => {
     vi.restoreAllMocks()
   })
 
-  const mockMemberWithPermissions = {
-    id: 'member1',
-    userId: 'user1',
-    role: 'admin',
-  }
-
   const mockRoleWithPermissions = {
     id: 'role1',
     name: 'GLOBAL:admin',

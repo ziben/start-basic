@@ -10,9 +10,6 @@ import { onUserCreatedHook, type UserCreatedContext } from '../../../admin/share
  */
 export async function register() {
   onUserCreatedHook('payment:initUserAccount', async (ctx: UserCreatedContext) => {
-    const { getDb } = await import('../../../../shared/lib/db')
-    const prisma = await getDb()
-
     // 示例：为新用户创建 payment 账户或初始化数据
     // 根据实际业务需求调整
     console.log(`[Payment Hook] Initializing payment data for user: ${ctx.userId}`)
