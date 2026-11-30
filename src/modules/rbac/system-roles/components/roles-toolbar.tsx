@@ -1,4 +1,4 @@
-import { Cross2Icon } from '@radix-ui/react-icons'
+import { X } from 'lucide-react'
 import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
 import type { RowData } from '~/shared/lib/tanstack-table'
 import { type Table } from '~/shared/lib/tanstack-table'
@@ -33,7 +33,7 @@ export function RolesToolbar<TData extends RowData>({ table }: RolesToolbarProps
             className='h-8 px-2 lg:px-3'
           >
             {t('admin.common.resetFilters')}
-            <Cross2Icon className='ml-2 h-4 w-4' />
+            <X className='ml-2 h-4 w-4' />
           </Button>
         )}
       </div>

@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { CheckIcon, PlusCircledIcon } from '@radix-ui/react-icons'
+import { Check, CirclePlus } from 'lucide-react'
 import { cn } from '@/shared/lib/utils'
 import type { RowData } from '~/shared/lib/tanstack-table'
 import { type Column } from '~/shared/lib/tanstack-table'
@@ -39,7 +39,7 @@ function DataTableFacetedFilterInner<TData extends RowData, TValue>({
     <Popover>
       <PopoverTrigger asChild>
         <Button variant='outline' size='sm' className='h-8 border-dashed'>
-          <PlusCircledIcon className='size-4' />
+          <CirclePlus className='size-4' />
           {title}
           {selectedValues?.size > 0 && (
             <>
@@ -93,7 +93,7 @@ function DataTableFacetedFilterInner<TData extends RowData, TValue>({
                         isSelected ? 'bg-primary text-primary-foreground' : 'opacity-50 [&_svg]:invisible'
                       )}
                     >
-                      <CheckIcon className={cn('h-4 w-4 text-background')} />
+                      <Check className={cn('h-4 w-4 text-background')} />
                     </div>
                     {option.icon && <option.icon className='size-4 text-muted-foreground' />}
                     <span>{option.label}</span>

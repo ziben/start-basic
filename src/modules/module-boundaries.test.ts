@@ -129,7 +129,6 @@ describe('module boundaries', () => {
   it('constrains unregistered module directories to the documented page-organization allowlist', () => {
     const PAGE_ORGANIZATION_DIRS: Record<string, string> = {
       admin: '旧管理端兼容层：仅转发到 payment/audit/navigation 等真实实现',
-      ai: 'AI 聊天页面组织目录：数据访问在 shared/services，aIConversation/aIMessage 所有权待模块正式注册',
       dashboard: '仪表盘展示组件目录，不含数据访问',
       mobile: '移动端页面组织目录，复用 Web 路由',
       settings: '设置页面组织目录',
@@ -228,6 +227,19 @@ describe('module boundaries', () => {
     expect(content).toContain("from '~/modules/audit/admin'")
     expect(content).not.toContain('~/modules/admin')
   })
+
+  it('keeps audit, health, and navigation root barrels free of server-only service exports', () => {
+    const auditIndex = readFileSync(join(process.cwd(), 'src/modules/audit/index.ts'), 'utf8')
+    const healthIndex = readFileSync(join(process.cwd(), 'src/modules/health/index.ts'), 'utf8')
+    const navIndex = readFileSync(join(process.cwd(), 'src/modules/navigation/index.ts'), 'utf8')
+
+    expect(auditIndex).not.toContain('services/log.service')
+    expect(auditIndex).not.toContain('services/server-log-writer')
+    expect(healthIndex).not.toContain('HealthReportService')
+    expect(healthIndex).not.toContain('HealthPersonService')
+    expect(navIndex).not.toContain('services/navgroup.service')
+    expect(navIndex).not.toContain('services/navitem.service')
+  })
 })
 
 const COMPATIBILITY_IMPORTS = new Set([
@@ -271,8 +283,6 @@ const TABLE_OWNER: Record<string, string> = {
   questionPaperSection: 'question-bank',
   questionPaperItem: 'question-bank',
   questionImportBatch: 'question-bank',
-  aIConversation: 'ai',
-  aIMessage: 'ai',
 }
 
 // 历史遗留的直接跨所有权访问，显式记录；重新划分所有权前不得扩大（STA-19）。

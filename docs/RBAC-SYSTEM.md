@@ -377,7 +377,7 @@ import {
   deleteRoleFn,
   assignPermissionsFn,
   getPermissionMatrixFn
-} from '@/modules/system-admin/shared/server-fns/rbac.fn'
+} from '@/modules/rbac/server-fns/rbac.fn'
 
 // 获取角色列表
 const roles = await getRolesFn()
@@ -428,7 +428,7 @@ import {
   createResourceFn,
   updateResourceFn,
   deleteResourceFn
-} from '@/modules/system-admin/shared/server-fns/rbac.fn'
+} from '@/modules/rbac/server-fns/rbac.fn'
 
 // 获取资源列表
 const resources = await getResourcesFn()
@@ -463,7 +463,7 @@ import {
   createActionFn,
   updateActionFn,
   deleteActionFn
-} from '@/modules/system-admin/shared/server-fns/rbac.fn'
+} from '@/modules/rbac/server-fns/rbac.fn'
 
 // 获取操作列表
 const actions = await getActionsFn({ data: { resourceId: 'resource-id' } })
@@ -487,7 +487,7 @@ import {
   createPermissionFn,
   updatePermissionFn,
   deletePermissionFn
-} from '@/modules/system-admin/shared/server-fns/rbac.fn'
+} from '@/modules/rbac/server-fns/rbac.fn'
 
 // 获取权限列表
 const permissions = await getPermissionsFn()
@@ -516,7 +516,7 @@ import {
   assignOrganizationRolePermissionsFn,
   getOrganizationRolePermissionsFn,
   getRoleTemplatesFn
-} from '@/modules/system-admin/shared/server-fns/organization-role.fn'
+} from '@/modules/rbac/org-roles/server-fns/organization-role.fn'
 
 // 获取组织角色列表
 const { data, pagination } = await getOrganizationRolesFn({

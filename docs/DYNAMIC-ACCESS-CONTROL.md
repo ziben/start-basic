@@ -128,7 +128,7 @@ export const createProjectFn = createServerFn({ method: 'POST' })
 ### 方式三：使用自定义权限检查函数
 
 ```typescript
-import { checkOrgPermission } from '~/modules/system-admin/shared/lib/permission-check'
+import { checkOrgPermission } from '~/modules/admin/shared/lib/permission-check'
 
 // 在现有的权限检查函数中已集成 better-auth
 const canManageProject = await checkOrgPermission(
@@ -379,7 +379,7 @@ const { data: canAssignTask } = useOrgPermission(orgId, 'task', 'assign')
 
 - `src/modules/identity/shared/lib/auth.ts` - Dynamic Access Control 配置
 - `src/shared/hooks/use-org-permissions.ts` - 组织权限 Hooks
-- `src/modules/system-admin/shared/lib/permission-check.ts` - 权限检查函数
+- `src/modules/admin/shared/lib/permission-check.ts` - 权限检查函数
 - `docs/RBAC-GUIDE.md` - 完整 RBAC 系统指南
 
 ## 迁移指南

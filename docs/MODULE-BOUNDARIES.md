@@ -29,7 +29,6 @@ adding a silent directory:
 | Directory   | Reason                                                                        |
 | ----------- | ----------------------------------------------------------------------------- |
 | `admin`     | 旧管理端兼容层：仅转发到 payment/audit/navigation 等真实实现（转发-only）        |
-| `ai`        | AI 聊天页面组织目录：数据访问在 `shared/services`，表所有权见数据库所有权文档     |
 | `dashboard` | 仪表盘展示组件目录，不含数据访问                                                |
 | `mobile`    | 移动端页面组织目录，复用 Web 路由                                               |
 | `settings`  | 设置页面组织目录                                                                |

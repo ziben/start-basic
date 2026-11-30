@@ -1,4 +1,4 @@
-import { MixerHorizontalIcon } from '@radix-ui/react-icons'
+import { SlidersHorizontal } from 'lucide-react'
 import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
 import type { RowData } from '~/shared/lib/tanstack-table'
 import { Table } from '~/shared/lib/tanstack-table'
@@ -41,7 +41,7 @@ export function DataTableViewOptions<TData extends RowData>({ table }: DataTable
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant='outline' size='sm' className='ml-auto h-8 lg:flex'>
-          <MixerHorizontalIcon className='mr-2 h-4 w-4' />
+          <SlidersHorizontal className='mr-2 h-4 w-4' />
           {t('admin.common.viewOptions')}
         </Button>
       </DropdownMenuTrigger>

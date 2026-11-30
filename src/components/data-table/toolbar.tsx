@@ -1,6 +1,5 @@
 import React from 'react'
-import { Cross2Icon } from '@radix-ui/react-icons'
-import { RefreshCw } from 'lucide-react'
+import { RefreshCw, X } from 'lucide-react'
 import type { RowData } from '~/shared/lib/tanstack-table'
 import { type Table } from '~/shared/lib/tanstack-table'
 import { Button } from '@/components/ui/button'
@@ -81,7 +80,7 @@ export function DataTableToolbar<TData extends RowData>({
             className='h-8 px-2 lg:px-3'
           >
             重置
-            <Cross2Icon className='ms-2 h-4 w-4' />
+            <X className='ms-2 h-4 w-4' />
           </Button>
         )}
       </div>

@@ -1,4 +1,4 @@
-import { ChevronLeftIcon, ChevronRightIcon, DoubleArrowLeftIcon, DoubleArrowRightIcon } from '@radix-ui/react-icons'
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
 import { cn, getPageNumbers } from '@/shared/lib/utils'
 import type { RowData } from '~/shared/lib/tanstack-table'
 import { type Table } from '~/shared/lib/tanstack-table'
@@ -62,7 +62,7 @@ function DataTablePaginationInner<TData extends RowData>({ table, className }: D
             disabled={!table.getCanPreviousPage()}
           >
             <span className='sr-only'>首页</span>
-            <DoubleArrowLeftIcon className='h-4 w-4' />
+            <ChevronsLeft className='h-4 w-4' />
           </Button>
           <Button
             variant='outline'
@@ -71,7 +71,7 @@ function DataTablePaginationInner<TData extends RowData>({ table, className }: D
             disabled={!table.getCanPreviousPage()}
           >
             <span className='sr-only'>上一页</span>
-            <ChevronLeftIcon className='h-4 w-4' />
+            <ChevronLeft className='h-4 w-4' />
           </Button>
 
           {/* Page number buttons */}
@@ -99,7 +99,7 @@ function DataTablePaginationInner<TData extends RowData>({ table, className }: D
             disabled={!table.getCanNextPage()}
           >
             <span className='sr-only'>下一页</span>
-            <ChevronRightIcon className='h-4 w-4' />
+            <ChevronRight className='h-4 w-4' />
           </Button>
           <Button
             variant='outline'
@@ -108,7 +108,7 @@ function DataTablePaginationInner<TData extends RowData>({ table, className }: D
             disabled={!table.getCanNextPage()}
           >
             <span className='sr-only'>末页</span>
-            <DoubleArrowRightIcon className='h-4 w-4' />
+            <ChevronsRight className='h-4 w-4' />
           </Button>
         </div>
       </div>

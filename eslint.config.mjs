@@ -6,7 +6,15 @@ import tseslint from 'typescript-eslint'
 
 export default [
   {
-    ignores: ['dist/**', '.tanstack/**', 'node_modules/**', 'src/generated/**', 'scripts/**', 'prisma/seed.ts'],
+    ignores: [
+      'dist/**',
+      '.tanstack/**',
+      '.agent/**',
+      '.codex/**',
+      'node_modules/**',
+      'src/generated/**',
+      'scripts/**',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -30,7 +38,10 @@ export default [
       // TypeScript already checks inferred return types; explicit annotations add noise.
       '@typescript-eslint/explicit-function-return-type': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
-      '@typescript-eslint/no-unused-vars': 'off',
+      '@typescript-eslint/no-unused-vars': [
+        'warn',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
+      ],
       // These libraries are safe without React Compiler, which this project does not enable.
       'react-hooks/incompatible-library': 'off',
       'preserve-caught-error': 'off',

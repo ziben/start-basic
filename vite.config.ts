@@ -7,14 +7,19 @@ import Inspect from 'vite-plugin-inspect'
 import { defineConfig } from 'vitest/config'
 
 const SRC_DIR = `${normalizePath(fileURLToPath(new URL('./src', import.meta.url)))}/`
+const JSDOM_TS_TESTS = [
+  'src/shared/utils/performance.test.ts',
+  'src/shared/hooks/use-table-url-state.test.ts',
+  'src/modules/admin/shared/hooks/useTranslation.test.ts',
+]
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   server: {
     allowedHosts: true,
   },
   plugins: [
     // 仅开发环境启用：生产构建会拖慢速度并暴露模块图谱
-    ...(process.env.NODE_ENV === 'development' ? [Inspect()] : []),
+    ...(command === 'serve' ? [Inspect()] : []),
     tailwindcss(),
     tanstackStart(),
     viteReact(),
@@ -43,8 +48,30 @@ export default defineConfig({
   optimizeDeps: {
     exclude: ['@prisma/client', '.prisma/client', '@prisma/adapter-pg'],
   },
+  environments: {
+    client: {
+      build: {
+        rolldownOptions: {
+          output: {
+            codeSplitting: {
+              groups: [
+                { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 30 },
+                { name: 'vendor-tanstack', test: /node_modules[\\/]@tanstack[\\/]/, priority: 25 },
+                { name: 'vendor-recharts', test: /node_modules[\\/](recharts|d3-.*)[\\/]/, priority: 20 },
+                {
+                  name: 'vendor-ui',
+                  test: /node_modules[\\/](radix-ui|@radix-ui|lucide-react|cmdk|vaul|sonner)[\\/]/,
+                  priority: 15,
+                },
+              ],
+            },
+          },
+        },
+      },
+    },
+  },
   build: {
-    chunkSizeWarningLimit: 800,
+    chunkSizeWarningLimit: 500,
     rolldownOptions: {
       external: (id) => {
         // 只排除 Prisma 引擎和 adapter，不排除生成的 client
@@ -56,7 +83,6 @@ export default defineConfig({
     },
   },
   test: {
-    environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     globals: true,
     server: {
@@ -64,10 +90,30 @@ export default defineConfig({
         inline: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime'],
       },
     },
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'node',
+          environment: 'node',
+          include: ['**/*.test.ts'],
+          exclude: ['**/node_modules/**', '**/dist/**', ...JSDOM_TS_TESTS],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'jsdom',
+          environment: 'jsdom',
+          include: ['**/*.test.tsx', ...JSDOM_TS_TESTS],
+          exclude: ['**/node_modules/**', '**/dist/**'],
+        },
+      },
+    ],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html'],
       reportsDirectory: './coverage',
     },
   },
-})
+}))

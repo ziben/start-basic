@@ -36,6 +36,8 @@ model SystemLog {
   @@index([createdAt])
   @@index([method, path])
   @@index([userId])
+  @@index([level, createdAt])
+  @@index([requestId])
   @@map("system_log")
 }
 
@@ -90,7 +92,7 @@ model SystemConfig {
 
 model SystemConfigChange {
   id           String           @id @default(cuid())
-  configId     String
+  configId     String?
   configKey    String
   oldValue     String?
   newValue     String?
@@ -101,7 +103,7 @@ model SystemConfigChange {
   note         String?
   createdAt    DateTime         @default(now())
 
-  config       SystemConfig @relation(fields: [configId], references: [id], onDelete: Cascade)
+  config       SystemConfig? @relation(fields: [configId], references: [id], onDelete: SetNull)
 
   @@index([configId, createdAt])
   @@index([configKey, createdAt])

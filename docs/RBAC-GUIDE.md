@@ -50,7 +50,7 @@ export const statement = {
 #### 方式一：使用 `requireAdmin`（简单场景）
 
 ```typescript
-import { requireAdmin } from '~/modules/system-admin/shared/server-fns/auth'
+import { requireAdmin } from '~/modules/admin/shared/server-fns/auth'
 
 export const getUsersFn = createServerFn({ method: 'GET' })
   .handler(async () => {
@@ -65,7 +65,7 @@ export const getUsersFn = createServerFn({ method: 'GET' })
 #### 方式二：使用 `requirePermission`（细粒度权限）
 
 ```typescript
-import { requirePermission } from '~/modules/system-admin/shared/server-fns/auth'
+import { requirePermission } from '~/modules/admin/shared/server-fns/auth'
 
 export const deleteUserFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
@@ -144,7 +144,7 @@ import {
   checkGlobalPermission,
   checkOrgPermission,
   getUserPermissions 
-} from '~/modules/system-admin/shared/lib/permission-check'
+} from '~/modules/admin/shared/lib/permission-check'
 
 // 检查全局权限
 const canDeleteUser = await checkGlobalPermission(userId, 'user:delete')
@@ -291,7 +291,7 @@ function UserManagement() {
 
 ```typescript
 import { createFileRoute, redirect } from '@tanstack/react-router'
-import { requirePermission } from '~/modules/system-admin/shared/server-fns/auth'
+import { requirePermission } from '~/modules/admin/shared/server-fns/auth'
 
 export const Route = createFileRoute('/admin/users')({
   beforeLoad: async () => {
@@ -448,8 +448,8 @@ if (member.role === 'owner') return true
 ## 相关文件
 
 - `src/modules/identity/shared/lib/auth.ts` - better-auth 配置
-- `src/modules/system-admin/shared/lib/permission-check.ts` - 权限检查函数
-- `src/modules/system-admin/shared/server-fns/auth.ts` - 服务端认证工具
+- `src/modules/admin/shared/lib/permission-check.ts` - 权限检查函数
+- `src/modules/admin/shared/server-fns/auth.ts` - 服务端认证工具
 - `src/shared/hooks/use-permissions.ts` - 前端权限 Hooks
 - `src/shared/components/permission-guard.tsx` - 权限守卫组件
 - `src/middleware.ts` - 路由中间件

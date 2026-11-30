@@ -29,21 +29,5 @@ minimumReleaseAgeExclude:
   - react-resizable-panels@4.14.4
 overrides:
   '@hono/node-server': 1.19.13
-  seroval: 1.5.5
-  seroval-plugins: 1.5.5
-permissions:
-  '@tanstack/ai':
-    skills: true
-  '@tanstack/devtools-event-client':
-    skills: true
-  '@tanstack/devtools-vite':
-    skills: true
-  '@tanstack/react-start':
-    skills: true
-  '@tanstack/react-table':
-    skills: true
-  '@tanstack/router-plugin':
-    skills: true
-skills:
-  dirs:
-    - .agent/skills
+  seroval: 1.6.8
+  seroval-plugins: 1.6.8

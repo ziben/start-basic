@@ -1,4 +1,4 @@
-import { ChevronLeftIcon, ChevronRightIcon, DoubleArrowLeftIcon, DoubleArrowRightIcon } from '@radix-ui/react-icons'
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
 import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
 import type { RowData } from '~/shared/lib/tanstack-table'
 import { Table } from '~/shared/lib/tanstack-table'
@@ -53,7 +53,7 @@ export function DataTablePagination<TData extends RowData>({ table }: DataTableP
             disabled={!table.getCanPreviousPage()}
           >
             <span className='sr-only'>{t('admin.common.firstPage')}</span>
-            <DoubleArrowLeftIcon className='h-4 w-4' />
+            <ChevronsLeft className='h-4 w-4' />
           </Button>
           <Button
             variant='outline'
@@ -62,7 +62,7 @@ export function DataTablePagination<TData extends RowData>({ table }: DataTableP
             disabled={!table.getCanPreviousPage()}
           >
             <span className='sr-only'>{t('admin.common.prevPage')}</span>
-            <ChevronLeftIcon className='h-4 w-4' />
+            <ChevronLeft className='h-4 w-4' />
           </Button>
           <Button
             variant='outline'
@@ -71,7 +71,7 @@ export function DataTablePagination<TData extends RowData>({ table }: DataTableP
             disabled={!table.getCanNextPage()}
           >
             <span className='sr-only'>{t('admin.common.nextPage')}</span>
-            <ChevronRightIcon className='h-4 w-4' />
+            <ChevronRight className='h-4 w-4' />
           </Button>
           <Button
             variant='outline'
@@ -80,7 +80,7 @@ export function DataTablePagination<TData extends RowData>({ table }: DataTableP
             disabled={!table.getCanNextPage()}
           >
             <span className='sr-only'>{t('admin.common.lastPage')}</span>
-            <DoubleArrowRightIcon className='h-4 w-4' />
+            <ChevronsRight className='h-4 w-4' />
           </Button>
         </div>
       </div>

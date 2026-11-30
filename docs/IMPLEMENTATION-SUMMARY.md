@@ -100,7 +100,7 @@
 
 ### 4. 权限管理 API ✓
 
-**新文件：** `src/modules/system-admin/shared/server-fns/rbac.fn.ts`
+**新文件：** `src/modules/rbac/server-fns/rbac.fn.ts`
 
 **提供的 API：**
 
@@ -152,7 +152,7 @@ z:\labs\start-basic\
 │   ├── auth-init.ts                     # 新增：auth 初始化逻辑
 │   └── auth-dynamic.ts                  # 新增：动态加载权限配置
 │
-├── src\modules\system-admin\shared\
+├── src\modules\rbac\
 │   └── server-fns\
 │       └── rbac.fn.ts                   # 新增：统一权限管理 API
 │
@@ -190,7 +190,7 @@ import {
   getRolesFn, 
   createRoleFn,
   assignPermissionsFn 
-} from '~/modules/system-admin/shared/server-fns/rbac.fn'
+} from '~/modules/rbac/server-fns/rbac.fn'
 
 // 获取所有角色
 const roles = await getRolesFn()

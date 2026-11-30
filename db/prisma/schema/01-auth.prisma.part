@@ -30,9 +30,6 @@ model User {
   // 支付订单
   paymentOrders PaymentOrder[]
 
-  // AI 聊天
-  aiConversations   AIConversation[]
-
   // 健康管理
   healthPersons HealthPerson[]
   healthReports HealthReport[]
@@ -64,6 +61,8 @@ model Session {
 
   @@unique([token])
   @@index([userId])
+  @@index([expiresAt])
+  @@index([createdAt])
   @@map("session")
 }
 
@@ -83,7 +82,9 @@ model Account {
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
+  @@unique([providerId, accountId])
   @@index([userId])
+  @@index([userId, providerId])
   @@map("account")
 }
 
@@ -139,6 +140,7 @@ model TeamMember {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime?
 
+  @@unique([teamId, userId])
   @@index([teamId])
   @@index([userId])
   @@map("teamMember")
@@ -160,6 +162,10 @@ model Member {
 
   createdAt DateTime
 
+  @@unique([organizationId, userId])
+  @@index([organizationId])
+  @@index([userId])
+  @@index([departmentId])
   @@index([organizationRoleId])
   @@map("member")
 }
@@ -178,5 +184,9 @@ model Invitation {
   inviterId      String
   user           User         @relation(fields: [inviterId], references: [id], onDelete: Cascade)
 
+  @@index([organizationId])
+  @@index([email])
+  @@index([status])
+  @@index([expiresAt])
   @@map("invitation")
 }

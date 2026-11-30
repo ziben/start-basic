@@ -1,8 +1,7 @@
 {
   "include": ["**/*.ts", "**/*.tsx"],
   "exclude": [
-    "scripts/**",
-    "src/modules/system-admin/shared/utils/init-admin.ts"
+    "scripts/**"
   ],
   "compilerOptions": {
     "strict": true,

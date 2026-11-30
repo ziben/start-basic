@@ -1,7 +1,6 @@
-import { DotsHorizontalIcon } from '@radix-ui/react-icons'
 import { useMutation } from '@tanstack/react-query'
 import { PermissionGuard } from '@/shared/components/permission-guard'
-import { Trash2, UserPen, Ban } from 'lucide-react'
+import { Ban, MoreHorizontal, Trash2, UserPen } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
 import { bulkBanUsersFn } from '~/modules/identity/users/server-fns/user.fn'
@@ -92,7 +91,7 @@ export function DataTableRowActions<TData extends RowData>({ row }: DataTableRow
               className='flex h-8 w-8 p-0 data-[state=open]:bg-muted'
               onClick={(e) => e.stopPropagation()}
             >
-              <DotsHorizontalIcon className='h-4 w-4' />
+              <MoreHorizontal className='h-4 w-4' />
               <span className='sr-only'>{t('admin.user.actions.openMenu')}</span>
             </Button>
           </DropdownMenuTrigger>

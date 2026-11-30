@@ -2,8 +2,7 @@ import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
 import { useOrgRolesContext } from "../context/org-roles-context"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import { Cross2Icon } from "@radix-ui/react-icons"
-import { RefreshCw } from "lucide-react"
+import { RefreshCw, X } from "lucide-react"
 
 export function OrgRolesToolbar({ onReload, isReloading }: { onReload?: () => void, isReloading?: boolean }) {
   const { t } = useTranslation()
@@ -26,7 +25,7 @@ export function OrgRolesToolbar({ onReload, isReloading }: { onReload?: () => vo
             className="h-8 px-2 lg:px-3"
           >
             {t('admin.common.resetFilters')}
-            <Cross2Icon className="ms-2 h-4 w-4" />
+            <X className="ms-2 h-4 w-4" />
           </Button>
         )}
       </div>

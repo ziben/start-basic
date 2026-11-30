@@ -40,6 +40,8 @@ model NavItem {
   parent   NavItem?  @relation("NavItemToNavItem", fields: [parentId], references: [id], onDelete: Cascade)
   children NavItem[] @relation("NavItemToNavItem")
 
+  @@index([navGroupId])
+  @@index([parentId])
   @@map("nav_item")
 }
 

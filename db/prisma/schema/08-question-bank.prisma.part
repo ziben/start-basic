@@ -118,7 +118,7 @@ model QuestionImportBatch {
   bankId      String
   bank        QuestionBank @relation(fields: [bankId], references: [id], onDelete: Cascade)
   actorId     String
-  actor       User @relation("QuestionImportActor", fields: [actorId], references: [id], onDelete: Cascade)
+  actor       User @relation("QuestionImportActor", fields: [actorId], references: [id], onDelete: Restrict)
   fileName    String
   requestKey  String @unique
   contentHash String

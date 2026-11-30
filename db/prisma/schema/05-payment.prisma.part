@@ -10,7 +10,7 @@ enum PaymentMethod {
 model PaymentOrder {
   id            String        @id @default(cuid())
   userId        String
-  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user          User          @relation(fields: [userId], references: [id], onDelete: Restrict)
   outTradeNo    String        @unique // 商户订单号
   transactionId String?       // 微信/支付宝交易号
   amount        Int           // 金额（单位：分）
@@ -26,6 +26,7 @@ model PaymentOrder {
   @@index([status])
   @@index([createdAt])
   @@index([status, createdAt])
+  @@index([transactionId])
   @@map("payment_order")
 }
 
