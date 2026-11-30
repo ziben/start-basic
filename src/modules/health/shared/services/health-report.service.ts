@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import prisma from '@/shared/lib/db'
 import type { Prisma } from '~/generated/prisma/client'
 import { ManualTextOcrProvider } from '../ocr/manual-text-ocr-provider'
@@ -313,37 +314,46 @@ async function createMetricRows(
   reportId: string,
   metrics: ParsedHealthMetric[]
 ): Promise<void> {
+  if (metrics.length === 0) return
+
+  const catalogByCode = new Map<string, HealthMetricCatalogEntity>()
+  const rows: Array<Prisma.HealthMetricResultCreateManyInput> = []
+
   for (const metric of metrics) {
-    const catalog = await upsertCatalog(tx, metric)
-    await tx.healthMetricResult.create({
-      data: {
-        reportId,
-        metricId: catalog.id,
-        rawName: metric.rawName,
-        valueText: metric.valueText,
-        numericValue: metric.numericValue,
-        unit: metric.unit,
-        referenceRange: metric.referenceRange,
-        flag: metric.flag,
-        rawLine: metric.rawLine,
-        orderIndex: metric.orderIndex,
-      },
+    const code = metricCode(metric.rawName)
+    let catalog = catalogByCode.get(code)
+    if (!catalog) {
+      catalog = await upsertCatalog(tx, metric, code)
+      catalogByCode.set(code, catalog)
+    }
+
+    rows.push({
+      reportId,
+      metricId: catalog.id,
+      rawName: metric.rawName,
+      valueText: metric.valueText,
+      numericValue: metric.numericValue,
+      unit: metric.unit,
+      referenceRange: metric.referenceRange,
+      flag: metric.flag,
+      rawLine: metric.rawLine,
+      orderIndex: metric.orderIndex,
     })
   }
+
+  await tx.healthMetricResult.createMany({ data: rows })
 }
 
 async function upsertCatalog(
   tx: Prisma.TransactionClient,
-  metric: ParsedHealthMetric
+  metric: ParsedHealthMetric,
+  code: string
 ): Promise<HealthMetricCatalogEntity> {
   return tx.healthMetricCatalog.upsert({
-    where: { code: metricCode(metric.rawName) },
-    update: {
-      name: metric.rawName,
-      defaultUnit: metric.unit,
-    },
+    where: { code },
+    update: {},
     create: {
-      code: metricCode(metric.rawName),
+      code,
       name: metric.rawName,
       defaultUnit: metric.unit,
       aliases: [metric.rawName],
@@ -352,11 +362,17 @@ async function upsertCatalog(
 }
 
 function metricCode(rawName: string): string {
-  return rawName
+  const normalized = rawName
     .trim()
     .toLowerCase()
     .replace(/\s+/g, '_')
     .replace(/[^\p{L}\p{N}_-]/gu, '')
+
+  if (normalized.length > 0) {
+    return normalized
+  }
+
+  return `m_${createHash('sha256').update(rawName.trim()).digest('hex').slice(0, 12)}`
 }
 
 async function getReportByIdForUser(

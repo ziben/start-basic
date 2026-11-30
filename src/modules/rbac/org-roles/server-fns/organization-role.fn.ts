@@ -266,21 +266,23 @@ export const assignOrganizationRolePermissionsFn = createServerFn({ method: 'POS
     await requireAdmin('AssignOrganizationRolePermissions')
     const prisma = (await import('@/shared/lib/db')).default
 
-    // 删除旧的权限关联
-    await prisma.organizationRolePermission.deleteMany({
-      where: { organizationRoleId: data.organizationRoleId },
-    })
+    const uniquePermissionIds = [...new Set(data.permissionIds)]
 
-    // 创建新的权限关联
-    if (data.permissionIds.length > 0) {
-      await prisma.organizationRolePermission.createMany({
-        data: data.permissionIds.map((permissionId: string) => ({
-          organizationRoleId: data.organizationRoleId,
-          permissionId,
-          dataScope: data.dataScope,
-        })),
+    await prisma.$transaction(async (tx) => {
+      await tx.organizationRolePermission.deleteMany({
+        where: { organizationRoleId: data.organizationRoleId },
       })
-    }
+
+      if (uniquePermissionIds.length > 0) {
+        await tx.organizationRolePermission.createMany({
+          data: uniquePermissionIds.map((permissionId: string) => ({
+            organizationRoleId: data.organizationRoleId,
+            permissionId,
+            dataScope: data.dataScope,
+          })),
+        })
+      }
+    })
 
     return { success: true }
   })

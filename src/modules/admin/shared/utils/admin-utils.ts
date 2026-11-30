@@ -1,4 +1,27 @@
 import type { AdminUser } from '@/modules/identity/users'
+import { ServiceError } from '~/shared/utils/service-error'
+
+export function parseUserRoles(roleStr: string | null | undefined): string[] {
+  return (roleStr ?? '')
+    .split(',')
+    .map((r) => r.trim())
+    .filter(Boolean)
+}
+
+export function isSuperAdminRole(roleStr: string | null | undefined): boolean {
+  return parseUserRoles(roleStr).includes('superadmin')
+}
+
+export function assertCanManageTargetRole(
+  actorRole: string | null | undefined,
+  targetCurrentRole: string | null | undefined,
+  targetNextRole?: string | null
+): void {
+  if (isSuperAdminRole(actorRole)) return
+  if (isSuperAdminRole(targetCurrentRole) || isSuperAdminRole(targetNextRole)) {
+    throw new ServiceError('FORBIDDEN', '仅超级管理员可管理超级管理员账号或分配 superadmin 角色')
+  }
+}
 
 // 本地类型定义，避免导入 Prisma Client
 export type PrismaUser = {

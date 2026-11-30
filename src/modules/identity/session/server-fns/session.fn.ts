@@ -65,7 +65,7 @@ export const revokeUserSessionsFn = createServerFn({ method: 'POST' })
     const request = getRequest()
     if (!request) throw new Error('无法获取请求信息')
 
-    await auth.api.admin.revokeUserSessions({
+    await auth.api.revokeUserSessions({
       headers: request.headers,
       body: {
         userId: data.userId,

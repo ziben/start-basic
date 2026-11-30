@@ -30,7 +30,6 @@ interface UserAuthFormProps extends React.HTMLAttributes<HTMLFormElement> {
 
 export function UserAuthForm({ className, redirectTo, ...props }: UserAuthFormProps) {
   const [isLoading, setIsLoading] = useState(false)
-  const isDev = import.meta.env.DEV
   const navigate = useNavigate()
   const { queryClient } = Route.useRouteContext()
   const safeRedirect = resolveRedirectTarget(redirectTo, '/dashboard')
@@ -39,8 +38,8 @@ export function UserAuthForm({ className, redirectTo, ...props }: UserAuthFormPr
   const form = useForm<FormType>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      email: isDev ? 'admin@example.com' : '',
-      password: isDev ? 'admin123' : '',
+      email: '',
+      password: '',
       rememberMe: false,
     },
   })

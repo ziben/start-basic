@@ -57,8 +57,8 @@ describe('payment order status service', () => {
     ).rejects.toThrow('Forbidden')
   })
 
-  it('syncs a successful WeChat payment and fires the success hook', async () => {
-    const update = vi.fn().mockResolvedValue({})
+  it('syncs a successful WeChat payment atomically and fires the success hook', async () => {
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 })
     const onPaymentSuccess = vi.fn().mockResolvedValue(undefined)
 
     const result = await syncPaymentOrderStatus({
@@ -67,7 +67,7 @@ describe('payment order status service', () => {
       prisma: {
         paymentOrder: {
           findUnique: vi.fn().mockResolvedValue(baseOrder),
-          update,
+          updateMany,
         },
       },
       wechatPayClient: {
@@ -76,28 +76,102 @@ describe('payment order status service', () => {
           trade_state_desc: '支付成功',
           transaction_id: 'tx_1',
           success_time: '2026-01-01T01:00:00.000Z',
+          amount: {
+            total: 100,
+            payer_total: 100,
+            currency: 'CNY',
+            payer_currency: 'CNY',
+          },
         }),
       },
       onPaymentSuccess,
     })
 
-    expect(update).toHaveBeenCalledWith({
-      where: { id: 'order_1' },
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: 'order_1', status: 'PENDING' },
       data: {
         status: 'SUCCESS',
         transactionId: 'tx_1',
         paidAt: new Date('2026-01-01T01:00:00.000Z'),
       },
     })
-    expect(onPaymentSuccess).toHaveBeenCalledWith('order_1', expect.objectContaining({
-      transaction_id: 'tx_1',
-    }))
+    expect(onPaymentSuccess).toHaveBeenCalledWith(
+      'order_1',
+      expect.objectContaining({
+        transaction_id: 'tx_1',
+      }),
+    )
     expect(result).toEqual({ status: 'SUCCESS', transactionId: 'tx_1' })
+  })
+
+  it('does not fire success hook again when concurrent sync loses the atomic claim', async () => {
+    const updateMany = vi.fn().mockResolvedValue({ count: 0 })
+    const onPaymentSuccess = vi.fn().mockResolvedValue(undefined)
+
+    const result = await syncPaymentOrderStatus({
+      orderId: 'order_1',
+      sessionUserId: 'user_1',
+      prisma: {
+        paymentOrder: {
+          findUnique: vi.fn().mockResolvedValue(baseOrder),
+          updateMany,
+        },
+      },
+      wechatPayClient: {
+        queryOrderByOutTradeNo: vi.fn().mockResolvedValue({
+          trade_state: 'SUCCESS',
+          transaction_id: 'tx_1',
+          amount: {
+            total: 100,
+            payer_total: 100,
+            currency: 'CNY',
+            payer_currency: 'CNY',
+          },
+        }),
+      },
+      onPaymentSuccess,
+    })
+
+    expect(onPaymentSuccess).not.toHaveBeenCalled()
+    expect(result).toEqual({ status: 'SUCCESS', transactionId: 'tx_1' })
+  })
+
+  it('rejects sync when paid amount does not match order amount', async () => {
+    const updateMany = vi.fn()
+    const onPaymentSuccess = vi.fn()
+
+    const result = await syncPaymentOrderStatus({
+      orderId: 'order_1',
+      sessionUserId: 'user_1',
+      prisma: {
+        paymentOrder: {
+          findUnique: vi.fn().mockResolvedValue(baseOrder),
+          updateMany,
+        },
+      },
+      wechatPayClient: {
+        queryOrderByOutTradeNo: vi.fn().mockResolvedValue({
+          trade_state: 'SUCCESS',
+          transaction_id: 'tx_1',
+          amount: {
+            total: 1,
+            payer_total: 1,
+            currency: 'CNY',
+            payer_currency: 'CNY',
+          },
+        }),
+      },
+      onPaymentSuccess,
+    })
+
+    expect(updateMany).not.toHaveBeenCalled()
+    expect(onPaymentSuccess).not.toHaveBeenCalled()
+    expect(result).toEqual({ status: 'UNKNOWN', message: 'Payment amount mismatch' })
   })
 
   it('closes a pending order locally after closing the WeChat order', async () => {
     const closeOrder = vi.fn().mockResolvedValue(undefined)
-    const update = vi.fn().mockResolvedValue({})
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 })
 
     const result = await closePaymentOrder({
       orderId: 'order_1',
@@ -105,17 +179,33 @@ describe('payment order status service', () => {
       prisma: {
         paymentOrder: {
           findUnique: vi.fn().mockResolvedValue(baseOrder),
-          update,
+          updateMany,
         },
       },
       wechatPayClient: { closeOrder },
     })
 
     expect(closeOrder).toHaveBeenCalledWith('trade_1')
-    expect(update).toHaveBeenCalledWith({
-      where: { id: 'order_1' },
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: 'order_1', status: 'PENDING' },
       data: { status: 'CLOSED' },
     })
     expect(result).toEqual({ success: true })
+  })
+
+  it('throws when concurrent close fails the pending condition', async () => {
+    await expect(
+      closePaymentOrder({
+        orderId: 'order_1',
+        sessionUserId: 'user_1',
+        prisma: {
+          paymentOrder: {
+            findUnique: vi.fn().mockResolvedValue(baseOrder),
+            updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+          },
+        },
+        wechatPayClient: { closeOrder: vi.fn().mockResolvedValue(undefined) },
+      }),
+    ).rejects.toThrow('Only pending orders can be closed')
   })
 })

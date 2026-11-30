@@ -19,7 +19,7 @@ export type AdminRuntimeConfig = {
 
 export type AdminRuntimeConfigChange = {
   id: string
-  configId: string
+  configId: string | null
   configKey: string
   oldValue: string | null
   newValue: string | null

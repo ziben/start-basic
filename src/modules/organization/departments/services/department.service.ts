@@ -161,18 +161,59 @@ export const DepartmentService = {
      */
     async update(id: string, data: UpdateDepartmentInput) {
         try {
-            // 如果更改了父部门，需要重新计算层级
+            const current = await prisma.department.findUnique({
+                where: { id },
+                select: { id: true, organizationId: true, parentId: true, level: true },
+            })
+            if (!current) {
+                throw new Error('部门不存在')
+            }
+
+            // 如果更改了父部门，校验同组织归属、防止循环引用并重算层级
             let level: number | undefined
             if (data.parentId !== undefined) {
                 if (data.parentId === null) {
                     level = 1
                 } else {
-                    const parent = await prisma.department.findUnique({
-                        where: { id: data.parentId }
-                    })
-                    if (parent) {
-                        level = parent.level + 1
+                    if (data.parentId === id) {
+                        throw new Error('不能将部门自身设为父部门')
                     }
+
+                    const visited = new Set<string>([id])
+                    let cursorId: string | null = data.parentId
+                    let targetParentLevel: number | null = null
+
+                    while (cursorId) {
+                        if (visited.has(cursorId)) {
+                            throw new Error('不能将子部门设为父部门（检测到循环引用）')
+                        }
+                        visited.add(cursorId)
+
+                        const ancestor: {
+                            id: string
+                            organizationId: string
+                            parentId: string | null
+                            level: number
+                        } | null = await prisma.department.findUnique({
+                            where: { id: cursorId },
+                            select: { id: true, organizationId: true, parentId: true, level: true },
+                        })
+
+                        if (!ancestor) {
+                            throw new Error('父部门不存在')
+                        }
+                        if (ancestor.organizationId !== current.organizationId) {
+                            throw new Error('父部门必须属于同一组织')
+                        }
+
+                        if (targetParentLevel === null) {
+                            targetParentLevel = ancestor.level
+                        }
+
+                        cursorId = ancestor.parentId
+                    }
+
+                    level = (targetParentLevel ?? 0) + 1
                 }
             }
 

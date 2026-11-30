@@ -15,7 +15,7 @@ import {
   updateRuntimeConfigFn,
 } from '~/modules/system-config/server-fns/runtime-config.fn'
 import { runtimeConfigQueryKeys } from '~/shared/lib/query-keys'
-import type { SystemConfig, SystemConfigChange, ConfigValueType } from '../data/schema'
+import type { SystemConfig, PublicSystemConfig, SystemConfigChange, ConfigValueType } from '../data/schema'
 import {
   useSystemConfigsOptimisticUpdate,
   createSystemConfigUpdateFn,
@@ -34,12 +34,12 @@ export function useSystemConfigs(): UseQueryResult<SystemConfig[], Error> {
   })
 }
 
-export function usePublicConfigs(): UseQueryResult<SystemConfig[], Error> {
-  return useQuery<SystemConfig[]>({
+export function usePublicConfigs(): UseQueryResult<PublicSystemConfig[], Error> {
+  return useQuery<PublicSystemConfig[]>({
     queryKey: runtimeConfigQueryKeys.public(),
     queryFn: async () => {
       const result = await getPublicRuntimeConfigsFn()
-      return result as SystemConfig[]
+      return result as PublicSystemConfig[]
     },
   })
 }
@@ -91,7 +91,7 @@ export function useSystemConfigHistory(
 
 export type UpdateSystemConfigPayload = {
   id: string
-  value: string
+  value?: string
   valueType?: ConfigValueType
   isEnabled?: boolean
   isPublic?: boolean

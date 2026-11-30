@@ -1,13 +1,42 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { type WeChatPayNotification } from '~/modules/payment/shared/lib/wechat-pay'
 import { handleWeChatPayNotify, verifyWeChatPaySignature } from '~/modules/payment/shared/server-fns/notify'
+
+const MAX_NOTIFY_BODY_BYTES = 64 * 1024
+
+function isValidWeChatNotification(value: unknown): value is WeChatPayNotification {
+  if (!value || typeof value !== 'object') return false
+  const record = value as Record<string, unknown>
+  if (typeof record.event_type !== 'string') return false
+  if (!record.resource || typeof record.resource !== 'object') return false
+  const resource = record.resource as Record<string, unknown>
+  return (
+    typeof resource.ciphertext === 'string' &&
+    typeof resource.nonce === 'string' &&
+    typeof resource.associated_data === 'string'
+  )
+}
 
 export const Route = createFileRoute('/api/payment/wechat/notify')({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const body = await request.text()
+        const contentLength = Number(request.headers.get('content-length') ?? 0)
+        if (Number.isFinite(contentLength) && contentLength > MAX_NOTIFY_BODY_BYTES) {
+          return new Response(JSON.stringify({ code: 'FAIL', message: '请求体过大' }), {
+            status: 413,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
 
-        // 验证签名
+        const body = await request.text()
+        if (Buffer.byteLength(body, 'utf8') > MAX_NOTIFY_BODY_BYTES) {
+          return new Response(JSON.stringify({ code: 'FAIL', message: '请求体过大' }), {
+            status: 413,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+
         const headers: Record<string, string | undefined> = {
           'wechatpay-timestamp': request.headers.get('wechatpay-timestamp') ?? undefined,
           'wechatpay-nonce': request.headers.get('wechatpay-nonce') ?? undefined,
@@ -15,16 +44,31 @@ export const Route = createFileRoute('/api/payment/wechat/notify')({
           'wechatpay-serial': request.headers.get('wechatpay-serial') ?? undefined,
         }
 
-        // 签名验证：verifySign 需要在线拉取微信平台证书（/v3/certificates），
-        // 如果网络或配置问题导致拉取失败，不应阻塞通知处理。
-        // 通知真实性已由 handleWeChatPayNotify 内的 AEAD_AES_256_GCM 解密保证。
         const isValid = await verifyWeChatPaySignature(headers, body)
         if (!isValid) {
-          console.warn('[WeChatPay Notify] Signature verification failed, proceeding with decryption-based verification')
+          return new Response(JSON.stringify({ code: 'FAIL', message: '签名验证失败' }), {
+            status: 401,
+            headers: { 'Content-Type': 'application/json' },
+          })
         }
 
-        // 解析并处理通知（decryptNotification 会用 APIv3 密钥解密，解密成功即可信）
-        const notification = JSON.parse(body)
+        let notification: unknown
+        try {
+          notification = JSON.parse(body)
+        } catch {
+          return new Response(JSON.stringify({ code: 'FAIL', message: '无效的通知报文' }), {
+            status: 400,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+
+        if (!isValidWeChatNotification(notification)) {
+          return new Response(JSON.stringify({ code: 'FAIL', message: '无效的通知报文' }), {
+            status: 400,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+
         const result = await handleWeChatPayNotify(notification)
 
         const status = result.code === 'SUCCESS' ? 200 : 500

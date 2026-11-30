@@ -4,6 +4,7 @@
  */
 
 import prisma from '@/shared/lib/db'
+import { clearAccessControlCache, reinitAuth } from '~/modules/auth/shared/lib/auth'
 
 export const RolePermissionService = {
     /**
@@ -14,11 +15,11 @@ export const RolePermissionService = {
             return await prisma.rolePermission.findMany({
                 where: { roleId },
                 include: {
-                    permission: true
+                    permission: true,
                 },
                 orderBy: {
-                    createdAt: 'desc'
-                }
+                    createdAt: 'desc',
+                },
             })
         } catch (error) {
             console.error('获取角色权限失败:', error)
@@ -41,34 +42,43 @@ export const RolePermissionService = {
         try {
             // 验证角色是否存在
             const role = await prisma.role.findUnique({
-                where: { id: roleId }
+                where: { id: roleId },
             })
 
             if (!role) {
                 throw new Error('角色不存在')
             }
 
-            return await prisma.$transaction(async (tx) => {
+            if (role.isSystem) {
+                throw new Error('系统内置角色不可修改权限')
+            }
+
+            const result = await prisma.$transaction(async (tx) => {
                 // 1. 删除现有权限
                 await tx.rolePermission.deleteMany({
-                    where: { roleId }
+                    where: { roleId },
                 })
 
                 // 2. 创建新权限
                 if (permissions.length > 0) {
                     await tx.rolePermission.createMany({
-                        data: permissions.map(p => ({
+                        data: permissions.map((p) => ({
                             roleId,
                             permissionId: p.permissionId,
                             dataScope: p.dataScope || 'SELF',
                             validFrom: p.validFrom,
                             validUntil: p.validUntil,
-                        }))
+                        })),
                     })
                 }
 
                 return { success: true as const }
             })
+
+            clearAccessControlCache()
+            await reinitAuth()
+
+            return result
         } catch (error) {
             console.error('分配权限失败:', error)
             throw error instanceof Error ? error : new Error('分配权限失败')
@@ -78,18 +88,33 @@ export const RolePermissionService = {
     /**
      * 更新单个权限的数据范围
      */
-    async updateDataScope(
-        rolePermissionId: string,
-        dataScope: string
-    ) {
+    async updateDataScope(rolePermissionId: string, dataScope: string) {
         try {
-            return await prisma.rolePermission.update({
+            const existing = await prisma.rolePermission.findUnique({
                 where: { id: rolePermissionId },
-                data: { dataScope }
+                include: { role: { select: { isSystem: true } } },
             })
+
+            if (!existing) {
+                throw new Error('角色权限记录不存在')
+            }
+
+            if (existing.role?.isSystem) {
+                throw new Error('系统内置角色不可修改权限')
+            }
+
+            const updated = await prisma.rolePermission.update({
+                where: { id: rolePermissionId },
+                data: { dataScope },
+            })
+
+            clearAccessControlCache()
+            await reinitAuth()
+
+            return updated
         } catch (error) {
             console.error('更新数据范围失败:', error)
-            throw new Error('更新数据范围失败')
+            throw error instanceof Error ? error : new Error('更新数据范围失败')
         }
     },
 
@@ -98,16 +123,32 @@ export const RolePermissionService = {
      */
     async removePermission(rolePermissionId: string) {
         try {
-            await prisma.rolePermission.delete({
-                where: { id: rolePermissionId }
+            const existing = await prisma.rolePermission.findUnique({
+                where: { id: rolePermissionId },
+                include: { role: { select: { isSystem: true } } },
             })
+
+            if (!existing) {
+                throw new Error('角色权限记录不存在')
+            }
+
+            if (existing.role?.isSystem) {
+                throw new Error('系统内置角色不可修改权限')
+            }
+
+            await prisma.rolePermission.delete({
+                where: { id: rolePermissionId },
+            })
+
+            clearAccessControlCache()
+            await reinitAuth()
 
             return { success: true as const }
         } catch (error) {
             console.error('删除权限失败:', error)
-            throw new Error('删除权限失败')
+            throw error instanceof Error ? error : new Error('删除权限失败')
         }
-    }
+    },
 }
 
 export default RolePermissionService

@@ -24,7 +24,7 @@ const { mockMember, mockUser, mockRole, mockAuthApi } = vi.hoisted(() => ({
   },
   mockAuthApi: {
     userHasPermission: vi.fn(),
-    hasOrgPermission: vi.fn(),
+    hasPermission: vi.fn(),
   },
 }))
 
@@ -108,15 +108,16 @@ describe('permission-check', () => {
     })
 
     it('应该支持组织ID筛选', async () => {
-      mockAuthApi.hasOrgPermission.mockResolvedValue(true)
+      mockAuthApi.hasPermission.mockResolvedValue({ success: true })
 
-      await checkPermission('user1', 'user:create', { organizationId: 'org1' })
+      const allowed = await checkPermission('user1', 'user:create', { organizationId: 'org1' })
 
-      expect(mockAuthApi.hasOrgPermission).toHaveBeenCalledWith({
+      expect(allowed).toBe(true)
+      expect(mockAuthApi.hasPermission).toHaveBeenCalledWith({
         headers: undefined,
         body: {
           organizationId: 'org1',
-          permission: { user: ['create'] },
+          permissions: { user: ['create'] },
         },
       })
     })

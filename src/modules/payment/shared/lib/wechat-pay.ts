@@ -129,6 +129,13 @@ export class WeChatPayClient {
         this.config = config
     }
 
+    getIdentity(): { appid: string; mchid: string } {
+        return {
+            appid: this.config.appid,
+            mchid: this.config.mchid,
+        }
+    }
+
     private async initWxPay() {
         try {
             // 动态导入 wechatpay-node-v3

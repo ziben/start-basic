@@ -1,14 +1,13 @@
 /**
  * RolePermission Service 单元测试
  */
-// 导入服务（在 mock 之后）
 import { RolePermissionService } from '~/modules/rbac/permissions/services/role-permission.service'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-// 使用 vi.hoisted() 解决 mock 提升问题
-const { mockRolePermission, mockRole, mockTransaction } = vi.hoisted(() => ({
+const { mockRolePermission, mockRole, mockTransaction, mockClearCache, mockReinitAuth } = vi.hoisted(() => ({
   mockRolePermission: {
     findMany: vi.fn(),
+    findUnique: vi.fn(),
     deleteMany: vi.fn(),
     createMany: vi.fn(),
     update: vi.fn(),
@@ -18,6 +17,8 @@ const { mockRolePermission, mockRole, mockTransaction } = vi.hoisted(() => ({
     findUnique: vi.fn(),
   },
   mockTransaction: vi.fn(),
+  mockClearCache: vi.fn(),
+  mockReinitAuth: vi.fn(async () => undefined),
 }))
 
 vi.mock('@/shared/lib/db', () => ({
@@ -26,6 +27,11 @@ vi.mock('@/shared/lib/db', () => ({
     role: mockRole,
     $transaction: mockTransaction,
   },
+}))
+
+vi.mock('~/modules/auth/shared/lib/auth', () => ({
+  clearAccessControlCache: mockClearCache,
+  reinitAuth: mockReinitAuth,
 }))
 
 describe('RolePermissionService', () => {
@@ -65,8 +71,8 @@ describe('RolePermissionService', () => {
   })
 
   describe('assignPermissions', () => {
-    it('应该为角色分配权限', async () => {
-      mockRole.findUnique.mockResolvedValue({ id: 'role1', name: 'admin' })
+    it('应该为角色分配权限并刷新缓存', async () => {
+      mockRole.findUnique.mockResolvedValue({ id: 'role1', name: 'custom-role', isSystem: false })
       mockTransaction.mockImplementation(async (callback) => {
         const tx = {
           rolePermission: {
@@ -83,6 +89,8 @@ describe('RolePermissionService', () => {
 
       expect(result).toEqual({ success: true })
       expect(mockRole.findUnique).toHaveBeenCalledWith({ where: { id: 'role1' } })
+      expect(mockClearCache).toHaveBeenCalledTimes(1)
+      expect(mockReinitAuth).toHaveBeenCalledTimes(1)
     })
 
     it('角色不存在时应该抛出错误', async () => {
@@ -91,8 +99,15 @@ describe('RolePermissionService', () => {
       await expect(RolePermissionService.assignPermissions('nonexistent', [])).rejects.toThrow('角色不存在')
     })
 
+    it('系统内置角色不可修改权限', async () => {
+      mockRole.findUnique.mockResolvedValue({ id: 'role_sys', name: 'superadmin', isSystem: true })
+
+      await expect(RolePermissionService.assignPermissions('role_sys', [])).rejects.toThrow('系统内置角色不可修改权限')
+      expect(mockTransaction).not.toHaveBeenCalled()
+    })
+
     it('应该使用默认的 dataScope', async () => {
-      mockRole.findUnique.mockResolvedValue({ id: 'role1' })
+      mockRole.findUnique.mockResolvedValue({ id: 'role1', isSystem: false })
 
       let capturedData: Array<{ roleId: string; permissionId: string; dataScope: string }> = []
       mockTransaction.mockImplementation(async (callback) => {
@@ -115,7 +130,8 @@ describe('RolePermissionService', () => {
   })
 
   describe('updateDataScope', () => {
-    it('应该更新权限的数据范围', async () => {
+    it('应该更新权限的数据范围并刷新缓存', async () => {
+      mockRolePermission.findUnique.mockResolvedValue({ id: 'rp1', role: { isSystem: false } })
       const mockUpdated = { id: 'rp1', dataScope: 'ORG' }
       mockRolePermission.update.mockResolvedValue(mockUpdated)
 
@@ -126,11 +142,21 @@ describe('RolePermissionService', () => {
         where: { id: 'rp1' },
         data: { dataScope: 'ORG' },
       })
+      expect(mockClearCache).toHaveBeenCalledTimes(1)
+      expect(mockReinitAuth).toHaveBeenCalledTimes(1)
+    })
+
+    it('系统内置角色不可更新数据范围', async () => {
+      mockRolePermission.findUnique.mockResolvedValue({ id: 'rp_sys', role: { isSystem: true } })
+
+      await expect(RolePermissionService.updateDataScope('rp_sys', 'ALL')).rejects.toThrow('系统内置角色不可修改权限')
+      expect(mockRolePermission.update).not.toHaveBeenCalled()
     })
   })
 
   describe('removePermission', () => {
-    it('应该删除角色的单个权限', async () => {
+    it('应该删除角色的单个权限并刷新缓存', async () => {
+      mockRolePermission.findUnique.mockResolvedValue({ id: 'rp1', role: { isSystem: false } })
       mockRolePermission.delete.mockResolvedValue({ id: 'rp1' })
 
       const result = await RolePermissionService.removePermission('rp1')
@@ -139,6 +165,15 @@ describe('RolePermissionService', () => {
       expect(mockRolePermission.delete).toHaveBeenCalledWith({
         where: { id: 'rp1' },
       })
+      expect(mockClearCache).toHaveBeenCalledTimes(1)
+      expect(mockReinitAuth).toHaveBeenCalledTimes(1)
+    })
+
+    it('系统内置角色不可删除权限', async () => {
+      mockRolePermission.findUnique.mockResolvedValue({ id: 'rp_sys', role: { isSystem: true } })
+
+      await expect(RolePermissionService.removePermission('rp_sys')).rejects.toThrow('系统内置角色不可修改权限')
+      expect(mockRolePermission.delete).not.toHaveBeenCalled()
     })
   })
 })

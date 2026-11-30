@@ -146,9 +146,14 @@ export const TranslationService = {
                 orderBy: { key: 'asc' },
             })
 
+            const escapeCsvCell = (raw: string): string => {
+                const formulaSafe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw
+                return `"${formulaSafe.replace(/"/g, '""')}"`
+            }
+
             const csv = ['locale,key,value']
             for (const it of items) {
-                const line = `${it.locale},"${String(it.key).replace(/"/g, '""')}","${String(it.value).replace(/"/g, '""')}"`
+                const line = `${escapeCsvCell(String(it.locale))},${escapeCsvCell(String(it.key))},${escapeCsvCell(String(it.value))}`
                 csv.push(line)
             }
             return csv.join('\n')

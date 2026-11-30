@@ -88,11 +88,13 @@ export const exportTranslationsFn = createServerFn({ method: 'GET' })
     const { TranslationService } = await import('../services/translation.service')
     const csv = await TranslationService.exportCsv(data?.locale)
 
+    const safeLocale = (data?.locale || 'all').replace(/[^a-zA-Z0-9_-]/g, '_') || 'all'
+
     // 直接返回 Response 会被 TanStack Start 识别
     return new Response(csv, {
       headers: {
         'Content-Type': 'text/csv',
-        'Content-Disposition': `attachment; filename="translations-${data?.locale || 'all'}.csv"`,
+        'Content-Disposition': `attachment; filename="translations-${safeLocale}.csv"`,
       },
     })
   })

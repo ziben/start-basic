@@ -33,7 +33,7 @@ export type QueryPaymentOrderPrisma = {
 
 export type MutatePaymentOrderPrisma = {
   paymentOrder: QueryPaymentOrderPrisma['paymentOrder'] & {
-    update(args: unknown): Promise<unknown>
+    updateMany(args: unknown): Promise<{ count: number }>
   }
 }
 
@@ -127,8 +127,16 @@ export async function syncPaymentOrderStatus(options: {
     const result = await options.wechatPayClient.queryOrderByOutTradeNo(order.outTradeNo)
 
     if (result.trade_state === 'SUCCESS') {
-      await options.prisma.paymentOrder.update({
-        where: { id: order.id },
+      if (result.amount?.total !== order.amount) {
+        console.error('[WeChatPay] Sync amount mismatch', {
+          expected: order.amount,
+          received: result.amount?.total,
+        })
+        return { status: 'UNKNOWN', message: 'Payment amount mismatch' }
+      }
+
+      const claimed = await options.prisma.paymentOrder.updateMany({
+        where: { id: order.id, status: 'PENDING' },
         data: {
           status: 'SUCCESS',
           transactionId: result.transaction_id,
@@ -136,13 +144,15 @@ export async function syncPaymentOrderStatus(options: {
         },
       })
 
-      await options.onPaymentSuccess(order.id, result)
+      if (claimed.count > 0) {
+        await options.onPaymentSuccess(order.id, result)
+      }
       return { status: 'SUCCESS', transactionId: result.transaction_id }
     }
 
     if (['CLOSED', 'REVOKED', 'PAYERROR'].includes(result.trade_state ?? '')) {
-      await options.prisma.paymentOrder.update({
-        where: { id: order.id },
+      await options.prisma.paymentOrder.updateMany({
+        where: { id: order.id, status: 'PENDING' },
         data: { status: 'FAILED' },
       })
       return { status: 'FAILED', message: result.trade_state_desc }
@@ -170,12 +180,18 @@ export async function closePaymentOrder(options: {
 
   try {
     await options.wechatPayClient.closeOrder(order.outTradeNo)
-    await options.prisma.paymentOrder.update({
-      where: { id: order.id },
+    const closed = await options.prisma.paymentOrder.updateMany({
+      where: { id: order.id, status: 'PENDING' },
       data: { status: 'CLOSED' },
     })
+    if (closed.count === 0) {
+      throw new Error('Only pending orders can be closed')
+    }
     return { success: true }
   } catch (error) {
+    if (error instanceof Error && error.message === 'Only pending orders can be closed') {
+      throw error
+    }
     console.error('[WeChatPay] Close order failed:', error)
     throw new Error('Failed to close order')
   }

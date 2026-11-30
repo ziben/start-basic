@@ -8,23 +8,28 @@ import { getRequest } from '@tanstack/react-start/server'
 import { requireAdmin } from '~/modules/admin/shared/server-fns/auth'
 import { auth } from '~/modules/auth/shared/lib/auth'
 
-const CreateRuntimeConfigSchema = z.object({
-  key: z
-    .string()
-    .min(1)
-    .regex(/^[a-z0-9][a-z0-9._-]*$/, 'key 只允许小写字母、数字、点、横线、下划线，且不能以点或横线开头'),
-  value: z.string(),
-  category: z.string().min(1),
-  valueType: z.enum(['STRING', 'NUMBER', 'BOOLEAN', 'JSON', 'STRING_ARRAY']),
-  isSecret: z.boolean().optional(),
-  isPublic: z.boolean().optional(),
-  isEnabled: z.boolean().optional(),
-  description: z.string().nullable().optional(),
-})
+const CreateRuntimeConfigSchema = z
+  .object({
+    key: z
+      .string()
+      .min(1)
+      .regex(/^[a-z0-9][a-z0-9._-]*$/, 'key 只允许小写字母、数字、点、横线、下划线，且不能以点或横线开头'),
+    value: z.string(),
+    category: z.string().min(1),
+    valueType: z.enum(['STRING', 'NUMBER', 'BOOLEAN', 'JSON', 'STRING_ARRAY']),
+    isSecret: z.boolean().optional(),
+    isPublic: z.boolean().optional(),
+    isEnabled: z.boolean().optional(),
+    description: z.string().nullable().optional(),
+  })
+  .refine((data) => !(data.isSecret && data.isPublic), {
+    message: '敏感配置不能设为公开',
+    path: ['isPublic'],
+  })
 
 const UpdateRuntimeConfigSchema = z.object({
   id: z.string().min(1),
-  value: z.string(),
+  value: z.string().optional(),
   valueType: z.enum(['STRING', 'NUMBER', 'BOOLEAN', 'JSON', 'STRING_ARRAY']).optional(),
   isEnabled: z.boolean().optional(),
   isPublic: z.boolean().optional(),

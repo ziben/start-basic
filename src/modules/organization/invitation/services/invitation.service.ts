@@ -3,6 +3,7 @@
  * [迁移自 admin/shared/services/invitation.service.ts]
  */
 
+import { randomUUID } from 'node:crypto'
 import prisma from '@/shared/lib/db'
 
 // ============ 类型定义 ============
@@ -39,7 +40,9 @@ export interface InvitationItem {
 
 // ============ 辅助函数 ============
 
-const generateId = (prefix: string) => `${prefix}_${Math.random().toString(36).substring(2, 11)}`
+const INVITATION_SORT_FIELDS = new Set(['createdAt', 'expiresAt', 'email', 'role', 'status'])
+
+const generateId = (prefix: string) => `${prefix}_${randomUUID()}`
 
 // ============ Service 实现 ============
 
@@ -76,7 +79,10 @@ export const InvitationService = {
                 prisma.invitation.count({ where }),
                 prisma.invitation.findMany({
                     where,
-                    orderBy: sortBy ? { [sortBy]: sortDir ?? 'asc' } : { expiresAt: 'desc' },
+                    orderBy:
+                        sortBy && INVITATION_SORT_FIELDS.has(sortBy)
+                            ? { [sortBy]: sortDir ?? 'asc' }
+                            : { expiresAt: 'desc' },
                     skip: (page - 1) * pageSize,
                     take: pageSize,
                     include: {

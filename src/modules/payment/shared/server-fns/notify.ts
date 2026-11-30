@@ -25,8 +25,25 @@ export async function handleWeChatPayNotify(
     const client = await getWeChatPayClient()
 
     try {
+        if (notification.event_type !== 'TRANSACTION.SUCCESS') {
+            return { code: 'SUCCESS', message: '忽略非支付成功事件' }
+        }
+
         // 解密通知数据
         const paymentResult: PaymentResult = await client.decryptNotification(notification)
+
+        if (typeof client.getIdentity === 'function') {
+            const identity = client.getIdentity()
+            if (paymentResult.appid !== identity.appid || paymentResult.mchid !== identity.mchid) {
+                console.error('[WeChatPay Notify] AppID or MchID mismatch:', {
+                    expectedAppid: identity.appid,
+                    receivedAppid: paymentResult.appid,
+                    expectedMchid: identity.mchid,
+                    receivedMchid: paymentResult.mchid,
+                })
+                return { code: 'FAIL', message: '商户或应用标识不匹配' }
+            }
+        }
 
         console.log('[WeChatPay Notify] Received payment result:', {
             out_trade_no: paymentResult.out_trade_no,
@@ -70,7 +87,7 @@ export async function handleWeChatPayNotify(
                 },
             })
 
-            // ponytail: database conditional update is the idempotency guard; use an outbox when delivery must survive process restarts.
+            // database conditional update is the idempotency guard; use an outbox when delivery must survive process restarts.
             if (claimed.count === 0) return { code: 'SUCCESS', message: '已处理' }
 
             console.log('[WeChatPay Notify] Order paid successfully:', order.outTradeNo)
@@ -79,8 +96,8 @@ export async function handleWeChatPayNotify(
 
             return { code: 'SUCCESS', message: '成功' }
         } else if (['CLOSED', 'REVOKED', 'PAYERROR'].includes(paymentResult.trade_state)) {
-            await prisma.paymentOrder.update({
-                where: { id: order.id },
+            await prisma.paymentOrder.updateMany({
+                where: { id: order.id, status: 'PENDING' },
                 data: { status: 'FAILED' },
             })
 
@@ -122,6 +139,12 @@ export async function verifyWeChatPaySignature(
 
     if (!timestamp || !nonce || !signature || !serial) {
         console.error('[WeChatPay] Missing required headers for signature verification')
+        return false
+    }
+
+    const ts = Number(timestamp)
+    if (!Number.isInteger(ts) || Math.abs(Math.floor(Date.now() / 1000) - ts) > 300) {
+        console.error('[WeChatPay] Expired or invalid signature timestamp:', timestamp)
         return false
     }
 

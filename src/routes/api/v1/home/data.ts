@@ -20,7 +20,6 @@ export const Route = createFileRoute('/api/v1/home/data')({
                         layout: mobileHomeConfig,
                         recentPosts: [],
                         quickLinks: [
-                            { id: 'ai', title: 'AI Assistant', icon: 'Bot' },
                             { id: 'payment', title: 'Top-up center', icon: 'CreditCard' },
                             { id: 'profile', title: 'My Profile', icon: 'User' }
                         ]
@@ -30,9 +29,9 @@ export const Route = createFileRoute('/api/v1/home/data')({
                         status: 200,
                         headers: { 'Content-Type': 'application/json' },
                     })
-                } catch (error: any) {
+                } catch (error) {
                     console.error('[API home data error]:', error)
-                    return new Response(JSON.stringify({ error: error?.message || 'Internal Server Error' }), {
+                    return new Response(JSON.stringify({ error: 'Internal Server Error' }), {
                         status: 500,
                         headers: { 'Content-Type': 'application/json' },
                     })

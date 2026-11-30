@@ -4,6 +4,7 @@
  * [迁移自 admin/shared/services/organization.service.ts]
  */
 
+import { randomUUID } from 'node:crypto'
 import prisma from '@/shared/lib/db'
 import type { Prisma } from '~/generated/prisma/client'
 
@@ -45,7 +46,9 @@ export interface OrganizationItem {
 
 // ============ 辅助函数 ============
 
-const generateId = (prefix: string) => `${prefix}_${Math.random().toString(36).substring(2, 11)}`
+const ORGANIZATION_SORT_FIELDS = new Set(['createdAt', 'updatedAt', 'name', 'slug'])
+
+const generateId = (prefix: string) => `${prefix}_${randomUUID()}`
 
 // ============ Service 实现 ============
 
@@ -79,9 +82,10 @@ export const OrganizationService = {
                 }
                 : {}
 
-            const orderBy: Prisma.OrganizationOrderByWithRelationInput = sortBy
-                ? { [sortBy]: sortDir ?? 'asc' }
-                : { createdAt: 'desc' }
+            const orderBy: Prisma.OrganizationOrderByWithRelationInput =
+                sortBy && ORGANIZATION_SORT_FIELDS.has(sortBy)
+                    ? { [sortBy]: sortDir ?? 'asc' }
+                    : { createdAt: 'desc' }
 
             const [total, organizations] = await Promise.all([
                 prisma.organization.count({ where: filterWhere }),

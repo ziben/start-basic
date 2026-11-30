@@ -95,7 +95,7 @@ export async function getSidebarData(
         roleNavGroups: true,
         userRoleNavGroups: userId
           ? {
-              where: { userId, visible: true },
+              where: { userId },
             }
           : undefined,
       },
@@ -153,16 +153,16 @@ export async function getSidebarData(
     const defaultData = scope === 'ADMIN' ? createAdminSidebarData(t) : createSidebarData(t)
 
     // 获取动态 Teams (Organizations)
-    const organizations = await prisma.organization.findMany({
-      where: userId
-        ? {
+    const organizations = userId
+      ? await prisma.organization.findMany({
+          where: {
             members: {
               some: { userId },
             },
-          }
-        : {},
-      take: 10,
-    })
+          },
+          take: 10,
+        })
+      : []
 
     const serializedTeams =
       organizations.length > 0

@@ -1,6 +1,7 @@
 import 'dotenv/config'
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
+import { join } from 'node:path'
 
 const failures: string[] = []
 
@@ -16,6 +17,19 @@ if (secret && secret.length < 32) failures.push('BETTER_AUTH_SECRET must be at l
 
 for (const path of ['dist/client', 'dist/server/server.js']) {
   if (!existsSync(path)) failures.push(`missing build output: ${path}`)
+}
+
+const clientAssetsDir = 'dist/client/assets'
+if (existsSync(clientAssetsDir)) {
+  const files = readdirSync(clientAssetsDir)
+  const hasDevRuntime =
+    files.some((file) => file.includes('jsx-dev-runtime')) ||
+    files
+      .filter((file) => file.endsWith('.js'))
+      .some((file) => readFileSync(join(clientAssetsDir, file), 'utf8').includes('jsxDEV('))
+  if (hasDevRuntime) {
+    failures.push('dist/client contains development runtime artifacts (rebuild with NODE_ENV=production)')
+  }
 }
 
 const migration =

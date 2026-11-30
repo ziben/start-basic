@@ -15,7 +15,7 @@ const GetAdminAccountSchema = z
   .optional()
 
 const SetAdminPasswordSchema = z.object({
-  newPassword: z.string().min(1, 'newPassword 不能为空'),
+  newPassword: z.string().min(8, '密码长度至少 8 位'),
   userId: z.string().optional(),
 })
 

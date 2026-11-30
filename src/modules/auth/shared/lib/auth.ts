@@ -18,17 +18,11 @@ import { clearAccessControlCache } from './auth-dynamic'
 // 导出工具函数
 export { initAuth, reinitAuth, clearAccessControlCache }
 
-// 缓存的 auth 实例
-let authInstance: Awaited<ReturnType<typeof getAuthInstance>> | null = null
-
 /**
- * 获取 auth 实例（自动初始化）
+ * 获取 auth 实例（委托 auth-init 统一缓存与重建）
  */
 async function ensureAuth() {
-  if (!authInstance) {
-    authInstance = await getAuthInstance()
-  }
-  return authInstance
+  return getAuthInstance()
 }
 
 /**

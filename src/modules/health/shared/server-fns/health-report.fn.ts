@@ -3,11 +3,11 @@ import { createServerFn } from '@tanstack/react-start'
 import { requireUser } from '~/modules/auth/shared/lib/require-auth'
 
 const CreateHealthReportSchema = z.object({
-  title: z.string().trim().min(1, '报告标题不能为空'),
+  title: z.string().trim().min(1, '报告标题不能为空').max(200, '报告标题过长'),
   personId: z.string().trim().min(1, '请选择健康档案人员'),
   examDate: z.string().optional(),
-  sourceFileName: z.string().optional(),
-  ocrText: z.string().trim().min(1, 'OCR 文本不能为空'),
+  sourceFileName: z.string().max(255).optional(),
+  ocrText: z.string().trim().min(1, 'OCR 文本不能为空').max(20000, 'OCR 文本过长，请分批录入'),
 })
 
 const PreviewHealthReportSchema = z.object({

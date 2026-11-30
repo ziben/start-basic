@@ -4,9 +4,10 @@
  */
 import { z } from 'zod'
 import type { BetterAuthPlugin, GenericEndpointContext, User } from 'better-auth'
-import { generateState } from 'better-auth'
+import { generateState, parseState } from 'better-auth'
 import { createAuthEndpoint } from 'better-auth/api'
 import { setSessionCookie } from 'better-auth/cookies'
+import { resolveRedirectTarget } from '../safe-redirect'
 
 interface WeChatOAuthOptions {
   appId: string
@@ -313,37 +314,24 @@ export function wechatOAuth(options: WeChatOAuthOptions) {
     const adapter = ctx.context.internalAdapter
     const owner = await adapter.findAccountOwnerByKey({ providerId: 'wechat', accountId: providerUserId })
     if (owner?.kind === 'orphaned') throw new Error('微信账号关联的用户不存在')
-    const dbUser = (owner?.kind === 'owned'
-      ? { user: owner.user, accounts: [owner.account] }
-      : await adapter.findUserByEmail(email, { includeAccounts: true })) as OAuthUserResult | null
 
-    if (dbUser) {
-      const existing = dbUser.accounts.find((a) => a.providerId === 'wechat')
-      if (existing) {
-        await updateExistingAccount({
-          ctx,
-          existing,
-          openid,
-          accessToken,
-          refreshToken,
-          expiresIn,
-          scope,
-        })
-      } else {
-        await linkAccount({
-          ctx,
-          buildErrorRedirect,
-          userId: dbUser.user.id,
-          providerUserId,
-          openid,
-          accessToken,
-          refreshToken,
-          expiresIn,
-          scope,
-        })
-      }
+    if (owner?.kind === 'owned') {
+      await updateExistingAccount({
+        ctx,
+        existing: owner.account,
+        openid,
+        accessToken,
+        refreshToken,
+        expiresIn,
+        scope,
+      })
+      return { user: owner.user as OAuthUser, isRegister: false }
+    }
 
-      return { user: dbUser.user, isRegister: false }
+    // 禁止通过未校验邮箱自动绑定已有账号，防止预注册接管（Pre-Account Takeover）
+    const existingEmailUser = (await adapter.findUserByEmail(email, { includeAccounts: true })) as OAuthUserResult | null
+    if (existingEmailUser) {
+      throw ctx.redirect(buildErrorRedirect('wechat_account_conflict'))
     }
 
     const user = await createOAuthUser({
@@ -401,16 +389,8 @@ export function wechatOAuth(options: WeChatOAuthOptions) {
           query: callbackQuerySchema,
         },
         async (ctx: GenericEndpointContext) => {
-          // 不使用 Better Auth 的 parseState —— 它内部会 delete verification 记录，
-          // 并发请求或服务器重启后记录不存在时抛 Prisma P2025 导致登录失败。
-          // 微信 OAuth 的 callbackURL 固定为 /zc/m，无需从 state 恢复。
-          const callbackURL = '/zc/m'
-
-          // 尝试清理 verification 记录（不影响主流程）
-          const stateParam = ctx.query.state
-          if (stateParam) {
-            ctx.context.internalAdapter.deleteVerificationByIdentifier(stateParam).catch(() => {})
-          }
+          const parsedState = await parseState(ctx)
+          const callbackURL = resolveRedirectTarget(parsedState?.callbackURL, '/zc/m')
 
           const buildErrorRedirect = (err: string): string => {
             const hasQuery = callbackURL.includes('?')

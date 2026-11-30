@@ -13,19 +13,19 @@ export const checkOrgPermissionFn = createServerFn({ method: 'GET' })
     const session = await auth.api.getSession({ headers: request.headers })
     if (!session?.user) return false
 
-    // 使用 better-auth 的 hasOrgPermission API
+    // 使用 better-auth 的组织 hasPermission API
     try {
-      const hasPermission = await auth.api.hasOrgPermission({
+      const result = await auth.api.hasPermission({
         headers: request.headers,
         body: {
           organizationId: data.organizationId,
-          permission: {
+          permissions: {
             [data.resource]: [data.action],
           },
         },
       })
 
-      return hasPermission
+      return result?.success === true
     } catch (error) {
       console.error('组织权限检查失败:', error)
       return false

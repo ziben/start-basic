@@ -14,9 +14,17 @@ export type ValueEditorProps = {
     onChange: (v: string) => void
     stringArrayItems: string[]
     onArrayChange: (items: string[]) => void
+    placeholder?: string
 }
 
-export function ValueEditor({ valueType, value, onChange, stringArrayItems, onArrayChange }: ValueEditorProps): ReactElement {
+export function ValueEditor({
+    valueType,
+    value,
+    onChange,
+    stringArrayItems,
+    onArrayChange,
+    placeholder,
+}: ValueEditorProps): ReactElement {
     const [draft, setDraft] = useState('')
 
     const addItem = (raw: string): void => {
@@ -61,6 +69,7 @@ export function ValueEditor({ valueType, value, onChange, stringArrayItems, onAr
                 inputMode='decimal'
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
+                placeholder={placeholder}
                 className='font-mono'
             />
         )
@@ -72,6 +81,7 @@ export function ValueEditor({ valueType, value, onChange, stringArrayItems, onAr
                 id='config-value'
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
+                placeholder={placeholder}
                 className='font-mono'
             />
         )
@@ -100,6 +110,13 @@ export function ValueEditor({ valueType, value, onChange, stringArrayItems, onAr
                         value={draft}
                         onChange={(e) => setDraft(e.target.value)}
                         onKeyDown={(e) => {
+                            if (
+                                e.key === 'Enter' &&
+                                (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229)
+                            ) {
+                                e.preventDefault()
+                                return
+                            }
                             if (e.key === 'Enter' || e.key === ',') {
                                 e.preventDefault()
                                 addItem(draft)
@@ -127,7 +144,7 @@ export function ValueEditor({ valueType, value, onChange, stringArrayItems, onAr
             onChange={(e) => onChange(e.target.value)}
             rows={6}
             className='font-mono text-xs'
-            placeholder='输入合法 JSON…'
+            placeholder={placeholder ?? '输入合法 JSON…'}
         />
     )
 }

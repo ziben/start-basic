@@ -4,6 +4,7 @@
  */
 
 import prisma from '@/shared/lib/db'
+import { assertCanManageTargetRole } from '~/modules/admin/shared/utils/admin-utils'
 import { auth } from '~/modules/auth/shared/lib/auth'
 
 export type AdminAccountOverview = {
@@ -44,6 +45,14 @@ async function getSessionFromHeaders(headers: Headers): Promise<Awaited<ReturnTy
         throw new Error('未登录')
     }
     return session
+}
+
+async function assertTargetAccountManageable(actorRole: string | null | undefined, targetUserId: string): Promise<void> {
+    const targetUser = await prisma.user.findUnique({
+        where: { id: targetUserId },
+        select: { role: true },
+    })
+    assertCanManageTargetRole(actorRole, targetUser?.role)
 }
 
 export const AccountService = {
@@ -110,8 +119,9 @@ export const AccountService = {
         try {
             const session = await getSessionFromHeaders(headers)
             const targetUserId = userId || session.user.id
+            await assertTargetAccountManageable(session.user.role, targetUserId)
 
-            await auth.api.admin.setUserPassword({
+            await auth.api.setUserPassword({
                 headers,
                 body: {
                     userId: targetUserId,
@@ -133,6 +143,7 @@ export const AccountService = {
         try {
             const session = await getSessionFromHeaders(headers)
             const targetUserId = userId || session.user.id
+            await assertTargetAccountManageable(session.user.role, targetUserId)
 
             await prisma.account.deleteMany({
                 where: {

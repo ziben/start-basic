@@ -5,8 +5,16 @@
 
 import prisma from '@/shared/lib/db'
 import type { Prisma } from '~/generated/prisma/client'
-import { serializeAdminUser, serializeAdminUsers, isValidUserSortField, type PrismaUser } from '~/modules/admin/shared/utils/admin-utils'
+import {
+    assertCanManageTargetRole,
+    isSuperAdminRole,
+    serializeAdminUser,
+    serializeAdminUsers,
+    isValidUserSortField,
+    type PrismaUser,
+} from '~/modules/admin/shared/utils/admin-utils'
 import { auth } from '~/modules/auth/shared/lib/auth'
+import { ServiceError } from '~/shared/utils/service-error'
 
 // ============ 类型定义 ============
 
@@ -81,10 +89,6 @@ export const UserService = {
                                 providerId: true,
                                 accountId: true,
                                 createdAt: true,
-                                // 不返回敏感信息
-                                // accessToken: false,
-                                // refreshToken: false,
-                                // password: false,
                             },
                         },
                     },
@@ -130,8 +134,12 @@ export const UserService = {
     /**
      * 创建用户
      */
-    async create(input: CreateUserInput, headers?: Headers) {
+    async create(input: CreateUserInput, headers?: Headers, actorRole?: string | null) {
         try {
+            if (actorRole !== undefined) {
+                assertCanManageTargetRole(actorRole, null, input.role)
+            }
+
             // 1. 使用 better-auth admin API 创建用户
             const result = await auth.api.createUser({
                 headers,
@@ -188,7 +196,7 @@ export const UserService = {
     /**
      * 更新用户
      */
-    async update(id: string, data: UpdateUserInput) {
+    async update(id: string, data: UpdateUserInput, actorRole?: string | null) {
         try {
             const user = await prisma.user.findUnique({
                 where: { id },
@@ -196,6 +204,10 @@ export const UserService = {
 
             if (!user) {
                 throw new Error('用户不存在')
+            }
+
+            if (actorRole !== undefined) {
+                assertCanManageTargetRole(actorRole, user.role, data.role)
             }
 
             // 准备更新数据
@@ -209,10 +221,18 @@ export const UserService = {
                 updateData.banExpires = data.banExpires ? new Date(data.banExpires) : null
             }
 
-            // 更新用户基本信息
-            const updatedUser = await prisma.user.update({
-                where: { id },
-                data: updateData,
+            // 更新用户并在封禁时立即吊销全部活跃会话
+            const updatedUser = await prisma.$transaction(async (tx) => {
+                const nextUser = await tx.user.update({
+                    where: { id },
+                    data: updateData,
+                })
+
+                if (data.banned === true) {
+                    await tx.session.deleteMany({ where: { userId: id } })
+                }
+
+                return nextUser
             })
 
             return serializeAdminUser(updatedUser as PrismaUser)
@@ -225,7 +245,7 @@ export const UserService = {
     /**
      * 删除用户
      */
-    async delete(id: string) {
+    async delete(id: string, actorRole?: string | null) {
         try {
             const user = await prisma.user.findUnique({
                 where: { id },
@@ -233,6 +253,10 @@ export const UserService = {
 
             if (!user) {
                 throw new Error('用户不存在')
+            }
+
+            if (actorRole !== undefined) {
+                assertCanManageTargetRole(actorRole, user.role)
             }
 
             await prisma.$transaction(async (tx) => {
@@ -244,6 +268,7 @@ export const UserService = {
 
             return { success: true as const, id }
         } catch (error) {
+            if (error instanceof ServiceError) throw error
             console.error('删除用户失败:', error)
             throw new Error('删除用户失败')
         }
@@ -252,17 +277,29 @@ export const UserService = {
     /**
      * 批量删除用户
      */
-    async bulkDelete(ids: string[]) {
+    async bulkDelete(ids: string[], actorRole?: string | null) {
         try {
-            await prisma.$transaction(async (tx) => {
+            if (actorRole !== undefined && !isSuperAdminRole(actorRole) && ids.length > 0) {
+                const targets = await prisma.user.findMany({
+                    where: { id: { in: ids } },
+                    select: { role: true },
+                })
+                for (const target of targets) {
+                    assertCanManageTargetRole(actorRole, target.role)
+                }
+            }
+
+            const deletedCount = await prisma.$transaction(async (tx) => {
                 await tx.session.deleteMany({ where: { userId: { in: ids } } })
                 await tx.account.deleteMany({ where: { userId: { in: ids } } })
                 await tx.member.deleteMany({ where: { userId: { in: ids } } })
-                await tx.user.deleteMany({ where: { id: { in: ids } } })
+                const deleted = await tx.user.deleteMany({ where: { id: { in: ids } } })
+                return deleted.count
             })
 
-            return { success: true as const, count: ids.length }
+            return { success: true as const, count: deletedCount }
         } catch (error) {
+            if (error instanceof ServiceError) throw error
             console.error('批量删除用户失败:', error)
             throw new Error('批量删除用户失败')
         }
@@ -271,8 +308,18 @@ export const UserService = {
     /**
      * 批量封禁用户
      */
-    async bulkBan(ids: string[], banned: boolean, banReason?: string | null, banExpires?: string | null) {
+    async bulkBan(ids: string[], banned: boolean, banReason?: string | null, banExpires?: string | null, actorRole?: string | null) {
         try {
+            if (actorRole !== undefined && !isSuperAdminRole(actorRole) && ids.length > 0) {
+                const targets = await prisma.user.findMany({
+                    where: { id: { in: ids } },
+                    select: { role: true },
+                })
+                for (const target of targets) {
+                    assertCanManageTargetRole(actorRole, target.role)
+                }
+            }
+
             const updateData = banned
                 ? {
                     banned: true,
@@ -285,13 +332,22 @@ export const UserService = {
                     banExpires: null,
                 }
 
-            const result = await prisma.user.updateMany({
-                where: { id: { in: ids } },
-                data: updateData,
+            const count = await prisma.$transaction(async (tx) => {
+                const result = await tx.user.updateMany({
+                    where: { id: { in: ids } },
+                    data: updateData,
+                })
+
+                if (banned) {
+                    await tx.session.deleteMany({ where: { userId: { in: ids } } })
+                }
+
+                return result.count
             })
 
-            return { success: true as const, count: result.count }
+            return { success: true as const, count }
         } catch (error) {
+            if (error instanceof ServiceError) throw error
             console.error('批量封禁用户失败:', error)
             throw new Error('批量封禁用户失败')
         }

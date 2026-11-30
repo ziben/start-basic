@@ -11,7 +11,7 @@ export function createSystemConfigUpdateFn(configs: SystemConfig[], payload: Upd
         c.id === payload.id
             ? {
                 ...c,
-                value: payload.value,
+                value: c.isSecret ? c.value : (payload.value ?? c.value),
                 valueType: payload.valueType ?? c.valueType,
                 isEnabled: payload.isEnabled ?? c.isEnabled,
                 isPublic: payload.isPublic ?? c.isPublic,

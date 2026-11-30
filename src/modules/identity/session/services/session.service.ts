@@ -31,6 +31,8 @@ export interface SessionItem {
 
 // ============ Service 实现 ============
 
+const SESSION_SORT_FIELDS = new Set(['createdAt', 'expiresAt', 'ipAddress', 'userAgent', 'userId'])
+
 export const SessionService = {
     /**
      * 获取会话列表（分页）
@@ -78,7 +80,10 @@ export const SessionService = {
                 prisma.session.count({ where }),
                 prisma.session.findMany({
                     where,
-                    orderBy: sortBy ? { [sortBy]: sortDir ?? 'asc' } : { createdAt: 'desc' },
+                    orderBy:
+                        sortBy && SESSION_SORT_FIELDS.has(sortBy)
+                            ? { [sortBy]: sortDir ?? 'asc' }
+                            : { createdAt: 'desc' },
                     skip: (page - 1) * pageSize,
                     take: pageSize,
                     include: {

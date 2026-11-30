@@ -29,7 +29,12 @@ export const checkPermissionFn = createServerFn({ method: 'GET' })
     const session = await auth.api.getSession({ headers: request.headers })
     if (!session?.user) return false
 
-    return checkPermission(session.user.id, data.permission, {
-      organizationId: data.organizationId,
-    })
+    return checkPermission(
+      session.user.id,
+      data.permission,
+      {
+        organizationId: data.organizationId,
+      },
+      request.headers
+    )
   })

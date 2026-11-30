@@ -39,6 +39,14 @@ export interface PaymentOrderStats {
   successAmount: number
 }
 
+const ALLOWED_STATUS_TRANSITIONS: Record<PaymentStatus, readonly PaymentStatus[]> = {
+  PENDING: ['SUCCESS', 'FAILED', 'CLOSED'],
+  SUCCESS: ['REFUNDED'],
+  FAILED: [],
+  CLOSED: [],
+  REFUNDED: [],
+}
+
 const paymentOrderUserInclude = {
   user: {
     select: {
@@ -101,16 +109,36 @@ export const PaymentOrderAdminService = {
 
   async updateStatus(id: string, input: UpdatePaymentOrderStatusInput) {
     try {
-      const order = await prisma.paymentOrder.findUnique({ where: { id } })
+      const updatedOrder = await prisma.$transaction(async (tx) => {
+        const order = await tx.paymentOrder.findUnique({ where: { id } })
 
-      if (!order) {
-        throw new Error('订单不存在')
-      }
+        if (!order) {
+          throw new Error('订单不存在')
+        }
 
-      const updatedOrder = await prisma.paymentOrder.update({
-        where: { id },
-        data: buildStatusUpdateData(order, input),
-        include: paymentOrderUserInclude,
+        if (order.status !== input.status && !ALLOWED_STATUS_TRANSITIONS[order.status].includes(input.status)) {
+          throw new Error(`不允许将订单状态从 ${order.status} 变更为 ${input.status}`)
+        }
+
+        const updated = await tx.paymentOrder.updateMany({
+          where: { id, status: order.status },
+          data: buildStatusUpdateData(order, input),
+        })
+
+        if (updated.count === 0) {
+          throw new Error('订单状态已变更，请刷新后重试')
+        }
+
+        const latest = await tx.paymentOrder.findUnique({
+          where: { id },
+          include: paymentOrderUserInclude,
+        })
+
+        if (!latest) {
+          throw new Error('订单不存在')
+        }
+
+        return latest
       })
 
       return serializePaymentOrderForAdmin(updatedOrder)

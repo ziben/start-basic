@@ -85,7 +85,7 @@ async function getRolePermissions(role: string, scope: 'GLOBAL' | 'ORGANIZATION'
  * 检查用户在组织中的权限
  */
 export async function checkOrgPermission(
-    userId: string,
+    _userId: string,
     organizationId: string,
     permission: string,
     headers?: AuthHeaders
@@ -94,15 +94,15 @@ export async function checkOrgPermission(
         const permissions = toPermissionObject(permission)
         if (!permissions) return false
 
-        const result = await auth.api.hasOrgPermission({
+        const result = await auth.api.hasPermission({
             headers,
             body: {
                 organizationId,
-                permission: permissions,
+                permissions,
             },
         })
 
-        return !!result
+        return result?.success === true
     } catch (error) {
         console.error('组织权限检查失败:', error)
         return false
@@ -136,19 +136,24 @@ export async function requirePermission(
     options?: {
         organizationId?: string
         departmentId?: string
-    }
+    },
+    headers?: AuthHeaders
 ) {
-    // 快速通道：如果用户具有超级管理员或管理员角色，直接放行
+    // 快速通道：仅精确匹配的管理员或超级管理员角色直接放行
     const userRole = await prisma.user.findUnique({
         where: { id: userId },
         select: { role: true }
     })
-    const isSuperAdminOrAdmin = userRole?.role && ['admin', 'superadmin'].some(r => userRole.role!.includes(r))
+    const roles = (userRole?.role ?? '')
+        .split(',')
+        .map((r) => r.trim())
+        .filter(Boolean)
+    const isSuperAdminOrAdmin = roles.some((r) => r === 'admin' || r === 'superadmin')
     if (isSuperAdminOrAdmin) {
         return
     }
 
-    const hasPermission = await checkPermission(userId, permissionName, options)
+    const hasPermission = await checkPermission(userId, permissionName, options, headers)
 
     if (!hasPermission) {
         throw new Error(`权限不足：需要 ${permissionName} 权限`)

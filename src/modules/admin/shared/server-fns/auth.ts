@@ -72,6 +72,25 @@ export async function requireAdmin(actionName?: string) {
       throw new ServiceError('UNAUTHORIZED')
     }
 
+    if (session.user.banned) {
+      void writeSystemLog({
+        level: 'warn',
+        requestId,
+        method: request.method,
+        path,
+        query,
+        status: 403,
+        durationMs: Date.now() - start,
+        ip,
+        userAgent,
+        userId: session.user.id,
+        userRole: session.user.role || null,
+        error: '账号已被封禁',
+        meta: { action: actionName },
+      })
+      throw new ServiceError('FORBIDDEN', '账号已被封禁')
+    }
+
     const adminRoles = ['admin', 'superadmin']
     const userRoleStr = session.user.role || ''
     const userRoles = userRoleStr.split(',').map((r: string) => r.trim())
@@ -134,7 +153,7 @@ export async function requireAdmin(actionName?: string) {
 
     return session.user
   } catch (error) {
-    if (error instanceof Error && (error.message === '未登录' || error.message === '无权限访问')) {
+    if (error instanceof ServiceError) {
       throw error
     }
 
@@ -214,6 +233,25 @@ export async function requirePermission(
         meta: { permission, action: options?.actionName },
       })
       throw new ServiceError('UNAUTHORIZED')
+    }
+
+    if (session.user.banned) {
+      void writeSystemLog({
+        level: 'warn',
+        requestId,
+        method: request.method,
+        path,
+        query,
+        status: 403,
+        durationMs: Date.now() - start,
+        ip,
+        userAgent,
+        userId: session.user.id,
+        userRole: session.user.role || null,
+        error: '账号已被封禁',
+        meta: { permission, action: options?.actionName },
+      })
+      throw new ServiceError('FORBIDDEN', '账号已被封禁')
     }
 
     // 检查权限

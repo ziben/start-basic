@@ -23,19 +23,24 @@ import { useCreateSystemConfig } from '../hooks/use-system-config-query'
 
 // ─── Create Form Schema ───────────────────────────────────────────────────────
 
-const createFormSchema = z.object({
-  key: z
-    .string()
-    .min(1, 'Key 不能为空')
-    .regex(/^[a-z0-9][a-z0-9._-]*$/, 'Key 只允许小写字母、数字、点、横线、下划线，且不能以点或横线开头'),
-  value: z.string(),
-  category: z.string().min(1, '分类不能为空'),
-  valueType: configValueTypeSchema,
-  isSecret: z.boolean(),
-  isPublic: z.boolean(),
-  isEnabled: z.boolean(),
-  description: z.string(),
-})
+const createFormSchema = z
+  .object({
+    key: z
+      .string()
+      .min(1, 'Key 不能为空')
+      .regex(/^[a-z0-9][a-z0-9._-]*$/, 'Key 只允许小写字母、数字、点、横线、下划线，且不能以点或横线开头'),
+    value: z.string(),
+    category: z.string().min(1, '分类不能为空'),
+    valueType: configValueTypeSchema,
+    isSecret: z.boolean(),
+    isPublic: z.boolean(),
+    isEnabled: z.boolean(),
+    description: z.string(),
+  })
+  .refine((data) => !(data.isSecret && data.isPublic), {
+    message: '敏感配置不能设为公开',
+    path: ['isPublic'],
+  })
 
 type CreateForm = z.infer<typeof createFormSchema>
 
@@ -121,6 +126,7 @@ export function SystemConfigCreateDialog({ open, onClose }: Props): ReactElement
   })
 
   const valueType = form.watch('valueType')
+  const isSecret = form.watch('isSecret')
 
   // 切换类型时重置 value，避免脏数据
   useEffect(() => {
@@ -300,11 +306,14 @@ export function SystemConfigCreateDialog({ open, onClose }: Props): ReactElement
                   control={form.control}
                   name='isPublic'
                   render={({ field }) => (
-                    <FormItem className='flex items-center gap-3 space-y-0'>
-                      <FormControl>
-                        <Switch checked={field.value} onCheckedChange={field.onChange} />
-                      </FormControl>
-                      <FormLabel className='cursor-pointer font-normal'>公开（前端可读）</FormLabel>
+                    <FormItem className='space-y-1'>
+                      <div className='flex items-center gap-3 space-y-0'>
+                        <FormControl>
+                          <Switch checked={field.value} onCheckedChange={field.onChange} disabled={isSecret} />
+                        </FormControl>
+                        <FormLabel className='cursor-pointer font-normal'>公开（前端可读）</FormLabel>
+                      </div>
+                      <FormMessage className='text-xs' />
                     </FormItem>
                   )}
                 />
@@ -314,7 +323,15 @@ export function SystemConfigCreateDialog({ open, onClose }: Props): ReactElement
                   render={({ field }) => (
                     <FormItem className='flex items-center gap-3 space-y-0'>
                       <FormControl>
-                        <Switch checked={field.value} onCheckedChange={field.onChange} />
+                        <Switch
+                          checked={field.value}
+                          onCheckedChange={(checked) => {
+                            field.onChange(checked)
+                            if (checked) {
+                              form.setValue('isPublic', false, { shouldValidate: true })
+                            }
+                          }}
+                        />
                       </FormControl>
                       <FormLabel className='cursor-pointer font-normal'>敏感值（界面遮盖）</FormLabel>
                     </FormItem>

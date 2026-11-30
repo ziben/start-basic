@@ -3,6 +3,8 @@ import { refreshRuntimeConfig } from '~/infrastructure/config/runtime-config'
 import { appEventBus } from '~/modules/events'
 import { randomUUID } from 'node:crypto'
 
+export const SECRET_MASK = '******'
+
 export type ConfigValueType = 'STRING' | 'NUMBER' | 'BOOLEAN' | 'JSON' | 'STRING_ARRAY'
 
 export type RuntimeConfigItem = {
@@ -22,9 +24,11 @@ export type RuntimeConfigItem = {
   updatedAt: Date
 }
 
+export type PublicRuntimeConfigItem = Omit<RuntimeConfigItem, 'isSecret' | 'updatedBy'>
+
 export type RuntimeConfigChangeItem = {
   id: string
-  configId: string
+  configId: string | null
   configKey: string
   oldValue: string | null
   newValue: string | null
@@ -51,7 +55,7 @@ export type CreateRuntimeConfigInput = {
 
 export type UpdateRuntimeConfigInput = {
   id: string
-  value: string
+  value?: string
   valueType?: ConfigValueType
   isEnabled?: boolean
   isPublic?: boolean
@@ -119,52 +123,78 @@ function normalizeValueByType(value: string, valueType: ConfigValueType): string
   }
 }
 
+function maskConfigItem(item: RuntimeConfigItem): RuntimeConfigItem {
+  return item.isSecret ? { ...item, value: SECRET_MASK } : item
+}
+
+function assertSecretPublicExclusive(isSecret: boolean, isPublic: boolean): void {
+  if (isSecret && isPublic) {
+    throw new Error('敏感配置不能设为公开')
+  }
+}
+
 export const RuntimeConfigService = {
   async create(input: CreateRuntimeConfigInput): Promise<RuntimeConfigItem> {
+    const isSecret = input.isSecret ?? false
+    const isPublic = input.isPublic ?? false
+    assertSecretPublicExclusive(isSecret, isPublic)
+
     const prisma = await getDb()
     const id = randomUUID()
     const normalizedValue = normalizeValueByType(input.value, input.valueType)
 
-    return await prisma.$transaction(async (tx) => {
-      const created = await tx.systemConfig.create({
+    const created = await prisma.$transaction(async (tx) => {
+      const record = await tx.systemConfig.create({
         data: {
           id,
           key: input.key,
           value: normalizedValue,
           category: input.category,
           valueType: input.valueType,
-          isSecret: input.isSecret ?? false,
-          isPublic: input.isPublic ?? false,
+          isSecret,
+          isPublic,
           isEnabled: input.isEnabled ?? true,
           version: 1,
           description: input.description ?? null,
           updatedBy: input.operatorId ?? null,
-        }
+        },
       })
 
       await tx.systemConfigChange.create({
         data: {
           configId: id,
           configKey: input.key,
-          newValue: normalizedValue,
+          newValue: isSecret ? SECRET_MASK : normalizedValue,
           valueType: input.valueType,
           changeType: 'CREATE',
           operatorId: input.operatorId ?? null,
           operatorName: input.operatorName ?? null,
-        }
+        },
       })
 
-      return created
+      return record
     })
+
+    await refreshRuntimeConfig().catch((err) => {
+      console.error('[RuntimeConfigService] auto refresh failed:', err)
+    })
+    if (created.key === 'auth.trustedOrigins') {
+      const { reinitAuth } = await import('~/modules/auth/shared/lib/auth')
+      await reinitAuth().catch((err) => {
+        console.error('[RuntimeConfigService] reinitAuth failed:', err)
+      })
+    }
+
+    return maskConfigItem(created)
   },
 
   async delete(input: DeleteRuntimeConfigInput): Promise<void> {
     const prisma = await getDb()
 
-    await prisma.$transaction(async (tx) => {
+    const deletedKey = await prisma.$transaction(async (tx) => {
       const current = await tx.systemConfig.findUnique({
         where: { id: input.id },
-        select: { id: true, key: true, value: true, valueType: true }
+        select: { id: true, key: true, value: true, valueType: true, isSecret: true },
       })
       if (!current) throw new Error('配置不存在')
 
@@ -172,60 +202,86 @@ export const RuntimeConfigService = {
         data: {
           configId: current.id,
           configKey: current.key,
-          oldValue: current.value,
+          oldValue: current.isSecret ? SECRET_MASK : current.value,
           valueType: current.valueType,
           changeType: 'DELETE',
           operatorId: input.operatorId ?? null,
           operatorName: input.operatorName ?? null,
-        }
+        },
       })
 
       await tx.systemConfig.delete({
-        where: { id: input.id }
+        where: { id: input.id },
       })
+
+      return current.key
     })
+
+    await refreshRuntimeConfig().catch((err) => {
+      console.error('[RuntimeConfigService] auto refresh failed:', err)
+    })
+    if (deletedKey === 'auth.trustedOrigins') {
+      const { reinitAuth } = await import('~/modules/auth/shared/lib/auth')
+      await reinitAuth().catch((err) => {
+        console.error('[RuntimeConfigService] reinitAuth failed:', err)
+      })
+    }
   },
 
   async list(): Promise<RuntimeConfigItem[]> {
     const prisma = await getDb()
-    return prisma.systemConfig.findMany({
-      orderBy: [
-        { category: 'asc' },
-        { key: 'asc' }
-      ]
+    const items = await prisma.systemConfig.findMany({
+      orderBy: [{ category: 'asc' }, { key: 'asc' }],
     })
+    return items.map(maskConfigItem)
   },
 
-  async listPublic(): Promise<RuntimeConfigItem[]> {
+  async listPublic(): Promise<PublicRuntimeConfigItem[]> {
     const prisma = await getDb()
     return prisma.systemConfig.findMany({
       where: {
         isPublic: true,
-        isEnabled: true
+        isEnabled: true,
+        isSecret: false,
       },
-      orderBy: [
-        { category: 'asc' },
-        { key: 'asc' }
-      ]
+      select: {
+        id: true,
+        key: true,
+        value: true,
+        category: true,
+        valueType: true,
+        isPublic: true,
+        isEnabled: true,
+        version: true,
+        description: true,
+        publishedAt: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+      orderBy: [{ category: 'asc' }, { key: 'asc' }],
     })
   },
 
   async update(input: UpdateRuntimeConfigInput): Promise<RuntimeConfigItem> {
     const prisma = await getDb()
 
-    return await prisma.$transaction(async (tx) => {
+    const updated = await prisma.$transaction(async (tx) => {
       const current = await tx.systemConfig.findUnique({
-        where: { id: input.id }
+        where: { id: input.id },
       })
       if (!current) throw new Error('配置不存在')
 
       const nextValueType = input.valueType ?? current.valueType
       const nextIsEnabled = input.isEnabled ?? current.isEnabled
       const nextIsPublic = input.isPublic ?? current.isPublic
-      const nextDescription = input.description === undefined ? current.description : input.description
-      const nextValue = normalizeValueByType(input.value, nextValueType)
+      assertSecretPublicExclusive(current.isSecret, nextIsPublic)
 
-      const updated = await tx.systemConfig.update({
+      const nextDescription = input.description === undefined ? current.description : input.description
+      const keepSecretValue =
+        current.isSecret && (input.value === undefined || input.value === '' || input.value === SECRET_MASK)
+      const nextValue = keepSecretValue ? current.value : normalizeValueByType(input.value ?? '', nextValueType)
+
+      const record = await tx.systemConfig.update({
         where: { id: input.id },
         data: {
           value: nextValue,
@@ -236,34 +292,62 @@ export const RuntimeConfigService = {
           version: { increment: 1 },
           updatedBy: input.operatorId ?? current.updatedBy,
           publishedAt: new Date(),
-        }
+        },
       })
 
       await tx.systemConfigChange.create({
         data: {
           configId: current.id,
           configKey: current.key,
-          oldValue: current.value,
-          newValue: nextValue,
+          oldValue: current.isSecret ? SECRET_MASK : current.value,
+          newValue: current.isSecret ? SECRET_MASK : nextValue,
           valueType: nextValueType,
           changeType: 'UPDATE',
           operatorId: input.operatorId ?? null,
           operatorName: input.operatorName ?? null,
           note: input.note ?? null,
-        }
+        },
       })
 
-      return updated
+      return record
     })
+
+    await refreshRuntimeConfig().catch((err) => {
+      console.error('[RuntimeConfigService] auto refresh failed:', err)
+    })
+    if (updated.key === 'auth.trustedOrigins') {
+      const { reinitAuth } = await import('~/modules/auth/shared/lib/auth')
+      await reinitAuth().catch((err) => {
+        console.error('[RuntimeConfigService] reinitAuth failed:', err)
+      })
+    }
+
+    return maskConfigItem(updated)
   },
 
   async listChanges(configId: string, take = 50): Promise<RuntimeConfigChangeItem[]> {
     const prisma = await getDb()
-    return prisma.systemConfigChange.findMany({
-      where: { configId },
-      orderBy: { createdAt: 'desc' },
-      take,
-    })
+    const [config, changes] = await Promise.all([
+      prisma.systemConfig.findUnique({
+        where: { id: configId },
+        select: { isSecret: true },
+      }),
+      prisma.systemConfigChange.findMany({
+        where: { configId },
+        orderBy: { createdAt: 'desc' },
+        take,
+      }),
+    ])
+
+    if (!config?.isSecret) {
+      return changes
+    }
+
+    return changes.map((change) => ({
+      ...change,
+      oldValue: change.oldValue !== null ? SECRET_MASK : null,
+      newValue: change.newValue !== null ? SECRET_MASK : null,
+    }))
   },
 
   async refresh(operatorId?: string | null, operatorName?: string | null): Promise<{ refreshedAt: number }> {
@@ -284,7 +368,7 @@ export const RuntimeConfigService = {
           operatorId: operatorId ?? null,
           operatorName: operatorName ?? null,
           note: `manual refresh (${enabledConfigs.length} enabled configs)`,
-        }
+        },
       })
     }
 

@@ -3,6 +3,7 @@
  * [迁移自 admin/shared/services/member.service.ts]
  */
 
+import { randomUUID } from 'node:crypto'
 import prisma from '@/shared/lib/db'
 
 // ============ 类型定义 ============
@@ -40,7 +41,9 @@ export interface MemberItem {
 
 // ============ 辅助函数 ============
 
-const generateId = (prefix: string) => `${prefix}_${Math.random().toString(36).substring(2, 11)}`
+const MEMBER_SORT_FIELDS = new Set(['createdAt', 'role', 'userId', 'organizationId'])
+
+const generateId = (prefix: string) => `${prefix}_${randomUUID()}`
 
 // ============ Service 实现 ============
 
@@ -80,7 +83,10 @@ export const MemberService = {
                 prisma.member.count({ where }),
                 prisma.member.findMany({
                     where,
-                    orderBy: sortBy ? { [sortBy]: sortDir ?? 'asc' } : { createdAt: 'desc' },
+                    orderBy:
+                        sortBy && MEMBER_SORT_FIELDS.has(sortBy)
+                            ? { [sortBy]: sortDir ?? 'asc' }
+                            : { createdAt: 'desc' },
                     skip: (page - 1) * pageSize,
                     take: pageSize,
                     include: {

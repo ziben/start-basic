@@ -31,11 +31,15 @@ export const systemConfigListSchema = z.array(systemConfigSchema)
 
 export type SystemConfig = z.infer<typeof systemConfigSchema>
 
+export const publicSystemConfigSchema = systemConfigSchema.omit({ isSecret: true, updatedBy: true })
+
+export type PublicSystemConfig = z.infer<typeof publicSystemConfigSchema>
+
 // ─── System Config Change ─────────────────────────────────────────────────────
 
 export const systemConfigChangeSchema = z.object({
     id: z.string(),
-    configId: z.string(),
+    configId: z.string().nullable(),
     configKey: z.string(),
     oldValue: z.string().nullable(),
     newValue: z.string().nullable(),
@@ -57,8 +61,6 @@ export const CATEGORY_OPTIONS = [
     { label: 'General', value: 'general' },
     { label: 'Security', value: 'security' },
     { label: 'Logging', value: 'logging' },
-    { label: 'AI', value: 'ai' },
-    { label: 'TTS', value: 'tts' },
 ] as const
 
 export const VALUE_TYPE_OPTIONS = CONFIG_VALUE_TYPES.map((v) => ({ label: v, value: v }))

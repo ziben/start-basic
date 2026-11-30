@@ -35,24 +35,29 @@ export type EditDialogProps = {
 export function SystemConfigEditDialog({ row, open, onClose }: EditDialogProps): ReactElement {
     const updateMutation = useUpdateSystemConfig()
 
-    const initialArrayItems = row.valueType === 'STRING_ARRAY' ? parseStringArray(row.value) : []
-    const initialValue = row.valueType === 'STRING_ARRAY' ? JSON.stringify(initialArrayItems) : row.value
+    const initialArrayItems = !row.isSecret && row.valueType === 'STRING_ARRAY' ? parseStringArray(row.value) : []
+    const initialValue = row.isSecret
+        ? ''
+        : row.valueType === 'STRING_ARRAY'
+          ? JSON.stringify(initialArrayItems)
+          : row.value
 
     const [editValue, setEditValue] = useState(initialValue)
     const [editDescription, setEditDescription] = useState(row.description ?? '')
     const [editEnabled, setEditEnabled] = useState(row.isEnabled)
-    const [editPublic, setEditPublic] = useState(row.isPublic)
+    const [editPublic, setEditPublic] = useState(row.isSecret ? false : row.isPublic)
     const [editNote, setEditNote] = useState('')
     const [stringArrayItems, setStringArrayItems] = useState<string[]>(initialArrayItems)
 
     const handleSave = async (): Promise<void> => {
         try {
-            const normalizedValue = normalizeValueByType(editValue, row.valueType)
+            const shouldPreserveSecret = row.isSecret && editValue.trim() === ''
+            const nextValue = shouldPreserveSecret ? undefined : normalizeValueByType(editValue, row.valueType)
             await updateMutation.mutateAsync({
                 id: row.id,
-                value: normalizedValue,
+                value: nextValue,
                 isEnabled: editEnabled,
-                isPublic: editPublic,
+                isPublic: row.isSecret ? false : editPublic,
                 description: editDescription || null,
                 note: editNote || undefined,
             })
@@ -86,6 +91,7 @@ export function SystemConfigEditDialog({ row, open, onClose }: EditDialogProps):
                             onChange={setEditValue}
                             stringArrayItems={stringArrayItems}
                             onArrayChange={setStringArrayItems}
+                            placeholder={row.isSecret ? '留空则保持原敏感值不变，输入新值将覆盖' : undefined}
                         />
                         <p className='text-muted-foreground text-xs'>{VALUE_TYPE_HINT[row.valueType]}</p>
                     </div>
@@ -108,7 +114,12 @@ export function SystemConfigEditDialog({ row, open, onClose }: EditDialogProps):
                             <Label htmlFor='enabled-switch'>启用</Label>
                         </div>
                         <div className='flex items-center gap-2'>
-                            <Switch id='public-switch' checked={editPublic} onCheckedChange={setEditPublic} />
+                            <Switch
+                                id='public-switch'
+                                checked={row.isSecret ? false : editPublic}
+                                onCheckedChange={setEditPublic}
+                                disabled={row.isSecret}
+                            />
                             <Label htmlFor='public-switch'>公开（客户端可读）</Label>
                         </div>
                     </div>

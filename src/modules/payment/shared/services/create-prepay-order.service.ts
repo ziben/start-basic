@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { ServiceError } from '~/shared/utils/service-error'
 import type { PrepayRequestInput } from '../schemas/prepay'
 
@@ -55,7 +56,7 @@ type CreatePrepayOrderDeps = {
 }
 
 function defaultOutTradeNo(): string {
-  return `${Date.now()}${Math.random().toString(36).substring(2, 8).toUpperCase()}`
+  return `${Date.now()}${randomBytes(6).toString('hex').toUpperCase()}`
 }
 
 function normalizeJsapiPayload(result: JsapiPayload | { data: JsapiPayload }): JsapiPayload {
@@ -65,6 +66,27 @@ function normalizeJsapiPayload(result: JsapiPayload | { data: JsapiPayload }): J
 export async function createPrepayOrder(input: PrepayRequestInput, deps: CreatePrepayOrderDeps) {
   if (!deps.sessionUserId) {
     throw new ServiceError('UNAUTHORIZED', 'Unauthorized')
+  }
+
+  if (input.paymentMethod === 'WECHAT_H5') {
+    throw new ServiceError('BAD_REQUEST', 'WECHAT_H5 payment is not supported')
+  }
+
+  let jsapiOpenId: string | undefined
+  if (input.paymentMethod === 'WECHAT_JSAPI') {
+    const boundOpenId = await deps.getWeChatOpenId(deps.sessionUserId)
+    if (boundOpenId) {
+      if (input.openid && input.openid !== boundOpenId) {
+        throw new ServiceError('FORBIDDEN', 'openid mismatch')
+      }
+      jsapiOpenId = boundOpenId
+    } else {
+      jsapiOpenId = input.openid
+    }
+
+    if (!jsapiOpenId) {
+      throw new ServiceError('BAD_REQUEST', 'openid is required for JSAPI payment')
+    }
   }
 
   const outTradeNo = deps.createOutTradeNo?.() ?? defaultOutTradeNo()
@@ -97,21 +119,12 @@ export async function createPrepayOrder(input: PrepayRequestInput, deps: CreateP
       }
     }
 
-    let openid = input.openid
-    if (!openid) {
-      openid = (await deps.getWeChatOpenId(deps.sessionUserId)) ?? undefined
-    }
-
-    if (!openid) {
-      throw new Error('openid is required for JSAPI payment')
-    }
-
     const result = await deps.wechatPayClient.transactionsJSAPI({
       description: input.description,
       out_trade_no: outTradeNo,
       notify_url: deps.notifyUrl,
       amount: { total: input.amount, currency: 'CNY' },
-      payer: { openid },
+      payer: { openid: jsapiOpenId! },
       attach: input.attach,
     })
 

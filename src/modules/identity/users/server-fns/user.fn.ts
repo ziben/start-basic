@@ -69,10 +69,10 @@ export const createUserFn = createServerFn({ method: 'POST' })
   .validator((data: z.infer<typeof CreateUserSchema>) => CreateUserSchema.parse(data))
   .handler(async ({ data }: { data: z.infer<typeof CreateUserSchema> }) => {
     const { getRequest } = await import('@tanstack/react-start/server')
-    await requireAdmin('CreateUser')
+    const actor = await requireAdmin('CreateUser')
     const { UserService } = await import('../services/user.service')
     const request = getRequest()!
-    return UserService.create(data, request.headers)
+    return UserService.create(data, request.headers, actor.role)
   })
 
 /**
@@ -81,10 +81,10 @@ export const createUserFn = createServerFn({ method: 'POST' })
 export const updateUserFn = createServerFn({ method: 'POST' })
   .validator((data: z.infer<typeof UpdateUserSchema>) => UpdateUserSchema.parse(data))
   .handler(async ({ data }: { data: z.infer<typeof UpdateUserSchema> }) => {
-    await requireAdmin('UpdateUser')
+    const actor = await requireAdmin('UpdateUser')
     const { UserService } = await import('../services/user.service')
     const { id, ...updateData } = data
-    return UserService.update(id, updateData)
+    return UserService.update(id, updateData, actor.role)
   })
 
 /**
@@ -93,9 +93,9 @@ export const updateUserFn = createServerFn({ method: 'POST' })
 export const deleteUserFn = createServerFn({ method: 'POST' })
   .validator(z.object({ id: z.string().min(1) }))
   .handler(async ({ data }: { data: { id: string } }) => {
-    await requireAdmin('DeleteUser')
+    const actor = await requireAdmin('DeleteUser')
     const { UserService } = await import('../services/user.service')
-    return UserService.delete(data.id)
+    return UserService.delete(data.id, actor.role)
   })
 
 /**
@@ -104,9 +104,9 @@ export const deleteUserFn = createServerFn({ method: 'POST' })
 export const bulkDeleteUsersFn = createServerFn({ method: 'POST' })
   .validator(z.object({ ids: z.array(z.string().min(1)) }))
   .handler(async ({ data }: { data: { ids: string[] } }) => {
-    await requireAdmin('BulkDeleteUsers')
+    const actor = await requireAdmin('BulkDeleteUsers')
     const { UserService } = await import('../services/user.service')
-    return UserService.bulkDelete(data.ids)
+    return UserService.bulkDelete(data.ids, actor.role)
   })
 
 /**
@@ -117,7 +117,7 @@ export const bulkBanUsersFn = createServerFn({ method: 'POST' })
     z.object({ ids: z.array(z.string().min(1)), banned: z.boolean(), banReason: z.string().min(1).optional() })
   )
   .handler(async ({ data }: { data: { ids: string[]; banned: boolean; banReason?: string } }) => {
-    await requireAdmin('BulkBanUsers')
+    const actor = await requireAdmin('BulkBanUsers')
     const { UserService } = await import('../services/user.service')
-    return UserService.bulkBan(data.ids, data.banned, data.banReason)
+    return UserService.bulkBan(data.ids, data.banned, data.banReason, undefined, actor.role)
   })
