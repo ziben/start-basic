@@ -70,10 +70,24 @@ function ChartContainer({
   )
 }
 
-const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
-  const colorConfig = Object.entries(config).filter(([, config]) => config.theme ?? config.color)
+const SAFE_CSS_IDENT = /^[a-zA-Z0-9_-]+$/
+const UNSAFE_CSS_VALUE = /[<>;{}"'\\]|url\s*\(/i
 
-  if (!colorConfig.length) {
+function sanitizeCssIdent(value: string): string {
+  return value.replace(/[^a-zA-Z0-9_-]/g, '')
+}
+
+function isSafeCssColor(value: string | undefined): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= 128 && !UNSAFE_CSS_VALUE.test(value)
+}
+
+const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
+  const safeId = sanitizeCssIdent(id)
+  const colorConfig = Object.entries(config).filter(
+    ([key, itemConfig]) => SAFE_CSS_IDENT.test(key) && Boolean(itemConfig.theme ?? itemConfig.color)
+  )
+
+  if (!safeId || !colorConfig.length) {
     return null
   }
 
@@ -83,12 +97,13 @@ const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
         __html: Object.entries(THEMES)
           .map(
             ([theme, prefix]) => `
-${prefix} [data-chart=${id}] {
+${prefix} [data-chart=${safeId}] {
 ${colorConfig
   .map(([key, itemConfig]) => {
     const color = itemConfig.theme?.[theme as keyof typeof itemConfig.theme] ?? itemConfig.color
-    return color ? `  --color-${key}: ${color};` : null
+    return isSafeCssColor(color) ? `  --color-${key}: ${color};` : null
   })
+  .filter(Boolean)
   .join('\n')}
 }
 `

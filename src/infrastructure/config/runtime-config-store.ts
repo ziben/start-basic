@@ -6,9 +6,12 @@ import {
 } from './runtime-config-defaults'
 
 const CACHE_TTL_MS = 60_000
+const FAILURE_RETRY_COOLDOWN_MS = 5_000
 
 type RuntimeConfigState = {
   loadedAt: number
+  lastFailureAt?: number
+  inFlightLoad?: Promise<void> | null
   values: Map<string, unknown>
   tableUnavailableLogged: boolean
 }
@@ -43,6 +46,8 @@ const globalForRuntimeConfig = globalThis as unknown as {
 function getGlobalState(): RuntimeConfigState {
   globalForRuntimeConfig.__runtimeConfig ??= {
     loadedAt: 0,
+    lastFailureAt: 0,
+    inFlightLoad: null,
     values: new Map<string, unknown>(),
     tableUnavailableLogged: false,
   }
@@ -69,48 +74,76 @@ export function createRuntimeConfigStore(options: RuntimeConfigStoreOptions = {}
   const now = options.now ?? Date.now
   const warn = options.warn ?? console.warn
 
-  return {
+  const store: RuntimeConfigStore = {
     async load(loadOptions?: { force?: boolean }): Promise<void> {
       const currentTime = now()
+      const force = loadOptions?.force === true
 
-      if (!loadOptions?.force && state.loadedAt > 0 && currentTime - state.loadedAt < CACHE_TTL_MS) {
-        return
-      }
-
-      const defaults = buildRuntimeConfigDefaults(env)
-      state.values = new Map<string, unknown>(Object.entries(defaults))
-
-      try {
-        const prisma = await getDb()
-        const rows = await prisma.$queryRaw<DbConfigRow[]>`
-          SELECT "key", "value"
-          FROM "system_config"
-          WHERE "isEnabled" = TRUE
-        `
-
-        for (const row of rows) {
-          if (!(row.key in defaults)) continue
-          state.values.set(row.key, parseDbValue(row.value))
+      if (!force) {
+        if (state.loadedAt > 0 && currentTime - state.loadedAt < CACHE_TTL_MS) {
+          return
         }
-        state.loadedAt = currentTime
-      } catch (error) {
-        state.loadedAt = currentTime
-        if (!state.tableUnavailableLogged) {
-          state.tableUnavailableLogged = true
-          warn(`[runtime-config] Falling back to ENV/defaults: ${String(error)}`)
+        if ((state.lastFailureAt ?? 0) > 0 && currentTime - (state.lastFailureAt ?? 0) < FAILURE_RETRY_COOLDOWN_MS) {
+          return
+        }
+        if (state.inFlightLoad) {
+          return state.inFlightLoad
         }
       }
+
+      const executeLoad = async () => {
+        const defaults = buildRuntimeConfigDefaults(env)
+        const nextValues = new Map<string, unknown>(Object.entries(defaults))
+
+        try {
+          const prisma = await getDb()
+          const rows = await prisma.$queryRaw<DbConfigRow[]>`
+            SELECT "key", "value"
+            FROM "system_config"
+            WHERE "isEnabled" = TRUE
+          `
+
+          for (const row of rows) {
+            if (!(row.key in defaults)) continue
+            nextValues.set(row.key, parseDbValue(row.value))
+          }
+          state.values = nextValues
+          state.loadedAt = now()
+          state.lastFailureAt = 0
+        } catch (error) {
+          state.lastFailureAt = now()
+          if (state.loadedAt === 0 && state.values.size === 0) {
+            state.values = nextValues
+          }
+          if (!state.tableUnavailableLogged) {
+            state.tableUnavailableLogged = true
+            warn(`[runtime-config] Falling back to ENV/defaults: ${String(error)}`)
+          }
+        } finally {
+          state.inFlightLoad = null
+        }
+      }
+
+      state.inFlightLoad = executeLoad()
+      return state.inFlightLoad
     },
 
     get<K extends RuntimeConfigKey>(key: K): RuntimeConfigShape[K] {
+      const currentTime = now()
+      if (state.loadedAt > 0 && currentTime - state.loadedAt >= CACHE_TTL_MS && !state.inFlightLoad) {
+        void store.load()
+      }
+
       const defaults = buildRuntimeConfigDefaults(env)
       const raw = state.values.has(key) ? state.values.get(key) : defaults[key]
       return normalizeRuntimeConfigValue(key, raw, defaults)
     },
 
     async refresh(): Promise<{ refreshedAt: number }> {
-      await this.load({ force: true })
+      await store.load({ force: true })
       return { refreshedAt: state.loadedAt }
     },
   }
+
+  return store
 }

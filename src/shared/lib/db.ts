@@ -1,1 +1,1 @@
-export { default, getDb, getDbSync } from '~/infrastructure/db/prisma-client'
+export { default, getDb, getDbSync, disconnectDb } from '~/infrastructure/db/prisma-client'

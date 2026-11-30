@@ -279,6 +279,42 @@ describe('import batches', () => {
     expect(db.$transaction).toHaveBeenCalled()
     expect(db.questionImportBatch.create).not.toHaveBeenCalled()
   })
+  it('reuses existing and in-batch knowledge point ids during confirmImport without duplicate upserts', async () => {
+    const q1 = questionContentSchema.parse({
+      ...blankQuestion(),
+      stem: '题目一',
+      subject: '数学',
+      answer: '1',
+      knowledgePoints: ['函数', '几何'],
+    })
+    const q2 = questionContentSchema.parse({
+      ...blankQuestion(),
+      stem: '题目二',
+      subject: '数学',
+      answer: '2',
+      knowledgePoints: ['函数', '几何'],
+    })
+    db.questionKnowledgePoint.findMany.mockResolvedValue([{ id: 'kp_existing', name: '函数' }])
+    db.questionKnowledgePoint.upsert.mockResolvedValue({ id: 'kp_new', name: '几何' })
+    db.questionImportBatch.create.mockImplementation(({ data }) => ({ id: 'batch_kp', ...data }))
+
+    await QuestionBankService.command(user, {
+      bankId: 'bank',
+      fileName: 'kp.json',
+      format: 'json',
+      text: JSON.stringify([q1, q2]),
+      action: 'confirmImport',
+      requestKey: 'f38003c4-f052-49a6-a70c-c14832af83ae',
+    })
+
+    expect(db.questionKnowledgePoint.upsert).toHaveBeenCalledTimes(1)
+    expect(db.questionKnowledgePoint.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { bankId_name: { bankId: 'bank', name: '几何' } },
+      })
+    )
+    expect(db.bankQuestion.create).toHaveBeenCalledTimes(2)
+  })
   it('rejects knowledge point cycles and parents from another bank', async () => {
     db.questionKnowledgePoint.findMany.mockResolvedValue([
       { id: 'parent', parentId: 'child' },

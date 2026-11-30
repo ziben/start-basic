@@ -38,7 +38,6 @@ export function getTitleForPath(path: string): string {
     '/admin/log': '日志与审计',
     '/settings': '账号设置',
     '/admin/system-config': '系统设置',
-    '/admin/ai-chat': 'AI 会话管理',
     '/admin/navigation': '菜单管理',
     '/admin/translation': '翻译管理',
     '/admin/organizations': '组织列表',

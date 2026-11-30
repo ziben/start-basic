@@ -3,47 +3,53 @@ import { PrismaClient } from '~/generated/prisma/client'
 import { getDatabaseUrl } from './database-url'
 import { recordSlowQuery } from '../observability/metrics'
 
-const DATABASE_URL = getDatabaseUrl()
-const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient }
+const globalForPrisma = globalThis as unknown as { __prismaClient?: PrismaClient }
 
-async function createPrismaClient(): Promise<PrismaClient> {
-  const adapter = new PrismaPg({ connectionString: DATABASE_URL })
+function parsePositiveInt(raw: string | undefined, fallback: number): number {
+  const n = Number(raw)
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback
+}
+
+function getOrCreatePrismaClient(): PrismaClient {
+  if (globalForPrisma.__prismaClient) {
+    return globalForPrisma.__prismaClient
+  }
+
+  const adapter = new PrismaPg({
+    connectionString: getDatabaseUrl(),
+    max: parsePositiveInt(process.env.DB_POOL_MAX, 20),
+    idleTimeoutMillis: parsePositiveInt(process.env.DB_POOL_IDLE_TIMEOUT_MS, 30_000),
+    connectionTimeoutMillis: parsePositiveInt(process.env.DB_POOL_CONNECT_TIMEOUT_MS, 10_000),
+  })
+
   const client = new PrismaClient({ adapter, log: [{ emit: 'event', level: 'query' }] })
   client.$on('query', (event) => recordSlowQuery(event.duration))
+  globalForPrisma.__prismaClient = client
   return client
 }
 
 export async function getDb(): Promise<PrismaClient> {
-  globalForPrisma.prisma ??= await createPrismaClient()
-  return globalForPrisma.prisma
+  return getOrCreatePrismaClient()
 }
 
-let prismaInstance: PrismaClient | null = null
+export function getDbSync(): PrismaClient {
+  return getOrCreatePrismaClient()
+}
 
-async function initPrisma(): Promise<PrismaClient> {
-  prismaInstance ??= await getDb()
-  return prismaInstance
+export async function disconnectDb(): Promise<void> {
+  const client = globalForPrisma.__prismaClient
+  if (!client) return
+  globalForPrisma.__prismaClient = undefined
+  await client.$disconnect()
 }
 
 const prisma = new Proxy({} as PrismaClient, {
   get(_target, prop) {
     if (prop === 'then') return undefined
-    if (!prismaInstance) {
-      throw new Error('Prisma client not initialized. Call await getDb() or getDbSync() first.')
-    }
-    return (prismaInstance as PrismaClient & Record<PropertyKey, unknown>)[prop]
+    const client = getOrCreatePrismaClient()
+    const value = (client as PrismaClient & Record<PropertyKey, unknown>)[prop]
+    return typeof value === 'function' ? value.bind(client) : value
   },
 })
-
-export function getDbSync(): PrismaClient {
-  if (!prismaInstance) {
-    throw new Error('Prisma client not initialized.')
-  }
-  return prismaInstance
-}
-
-if (typeof window === 'undefined') {
-  initPrisma().catch(console.error)
-}
 
 export default prisma

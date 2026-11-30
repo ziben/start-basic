@@ -16,6 +16,8 @@ module.exports = {
 
             cwd: __dirname,
             watch: false,
+            max_memory_restart: '500M',
+            autorestart: true,
 
             env_production: {
                 NODE_ENV: 'production',
@@ -29,6 +31,10 @@ module.exports = {
             error_file: './logs/pm2-error.log',
             out_file: './logs/pm2-out.log',
             log_date_format: 'YYYY-MM-DD HH:mm:ss Z',
+            merge_logs: true,
+
+            kill_timeout: 5000,
+            wait_ready: false,
         },
     ],
 }

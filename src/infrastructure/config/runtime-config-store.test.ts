@@ -6,13 +6,9 @@ import { createRuntimeConfigStore } from './runtime-config-store'
 describe('runtime-config defaults', () => {
   it('builds defaults from env', () => {
     const defaults = buildRuntimeConfigDefaults({
-      AI_PROVIDER: 'openai',
-      ENABLE_AI: 'true',
       LOG_DIR: 'custom-logs',
     } as NodeJS.ProcessEnv)
 
-    expect(defaults['ai.provider']).toBe('openai')
-    expect(defaults['ai.enabled']).toBe(true)
     expect(defaults['log.dir']).toBe('custom-logs')
   })
 
@@ -31,7 +27,6 @@ describe('runtime-config defaults', () => {
 describe('runtime-config store', () => {
   it('uses database values to override defaults', async () => {
     const queryRaw = vi.fn().mockResolvedValue([
-      { key: 'ai.model', value: '"gpt-5.4-mini"' },
       { key: 'auth.trustedOrigins', value: '["https://app.example.com"]' },
     ])
 
@@ -43,13 +38,12 @@ describe('runtime-config store', () => {
 
     await store.load()
 
-    expect(store.get('ai.model')).toBe('gpt-5.4-mini')
     expect(store.get('auth.trustedOrigins')).toEqual(['https://app.example.com'])
   })
 
   it('falls back to defaults when db read fails', async () => {
     const store = createRuntimeConfigStore({
-      env: { AI_PROVIDER: 'gemini' } as NodeJS.ProcessEnv,
+      env: {} as NodeJS.ProcessEnv,
       getDb: async () => {
         throw new Error('table missing')
       },
@@ -59,7 +53,52 @@ describe('runtime-config store', () => {
 
     await store.load()
 
-    expect(store.get('ai.provider')).toBe('gemini')
+    expect(store.get('homeRoute_mobile')).toBe('/m')
+  })
+
+  it('preserves existing loaded values when a forced refresh fails', async () => {
+    let shouldFail = false
+    const store = createRuntimeConfigStore({
+      state: { loadedAt: 0, lastFailureAt: 0, inFlightLoad: null, values: new Map(), tableUnavailableLogged: false },
+      env: {} as NodeJS.ProcessEnv,
+      getDb: async () => ({
+        $queryRaw: async () => {
+          if (shouldFail) throw new Error('db timeout')
+          return [{ key: 'homeRoute_mobile', value: '"/custom-m"' }] as never
+        },
+      }),
+      now: () => 10_000,
+      warn: vi.fn(),
+    })
+
+    await store.load()
+    expect(store.get('homeRoute_mobile')).toBe('/custom-m')
+
+    shouldFail = true
+    await store.refresh()
+    expect(store.get('homeRoute_mobile')).toBe('/custom-m')
+  })
+
+  it('triggers background refresh when get() is called after TTL expires', async () => {
+    let currentTime = 1_000
+    let routeValue = '"/v1"'
+    const store = createRuntimeConfigStore({
+      state: { loadedAt: 0, lastFailureAt: 0, inFlightLoad: null, values: new Map(), tableUnavailableLogged: false },
+      env: {} as NodeJS.ProcessEnv,
+      getDb: async () => ({
+        $queryRaw: async () => [{ key: 'homeRoute_mobile', value: routeValue }] as never,
+      }),
+      now: () => currentTime,
+    })
+
+    await store.load()
+    expect(store.get('homeRoute_mobile')).toBe('/v1')
+
+    routeValue = '"/v2"'
+    currentTime += 61_000
+    expect(store.get('homeRoute_mobile')).toBe('/v1')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(store.get('homeRoute_mobile')).toBe('/v2')
   })
 })
 

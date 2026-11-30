@@ -55,20 +55,26 @@ async function editableBank(db: Db, actor: QuestionActor, id: string): Promise<B
   return current
 }
 
-async function knowledgeConnections(db: Db, bankId: string, names: string[]) {
+async function knowledgeConnections(db: Db, bankId: string, names: string[], cache?: Map<string, string>) {
   const ids = []
   for (const name of [...new Set(names)]) {
+    const cachedId = cache?.get(name)
+    if (cachedId) {
+      ids.push({ id: cachedId })
+      continue
+    }
     const point = await db.questionKnowledgePoint.upsert({
       where: { bankId_name: { bankId, name } },
       update: {},
       create: { bankId, name },
     })
+    cache?.set(name, point.id)
     ids.push({ id: point.id })
   }
   return ids
 }
 
-async function questionData(db: Db, bankId: string, content: QuestionContent) {
+async function questionData(db: Db, bankId: string, content: QuestionContent, pointCache?: Map<string, string>) {
   return {
     content: json(content),
     // Search both a composite question's shared material and its subquestion stems.
@@ -79,7 +85,7 @@ async function questionData(db: Db, bankId: string, content: QuestionContent) {
     grade: content.grade,
     difficulty: content.difficulty,
     fingerprint: fingerprint(content),
-    knowledgePoints: { set: await knowledgeConnections(db, bankId, content.knowledgePoints) },
+    knowledgePoints: { set: await knowledgeConnections(db, bankId, content.knowledgePoints, pointCache) },
   }
 }
 
@@ -441,8 +447,17 @@ async function command(actor: QuestionActor, raw: unknown): Promise<{ id?: strin
             }
             const prepared = await prepareImport(tx, input)
             if (!prepared.ready.length) throw new Error('没有可导入的新题目，请检查校验结果')
+            const allPointNames = [...new Set(prepared.ready.flatMap((entry) => entry.content.knowledgePoints))]
+            const existingPoints =
+              allPointNames.length > 0
+                ? await tx.questionKnowledgePoint.findMany({
+                    where: { bankId: input.bankId, name: { in: allPointNames } },
+                    select: { id: true, name: true },
+                  })
+                : []
+            const pointCache = new Map(existingPoints.map((point) => [point.name, point.id]))
             for (const entry of prepared.ready) {
-              const { knowledgePoints, ...data } = await questionData(tx, input.bankId, entry.content)
+              const { knowledgePoints, ...data } = await questionData(tx, input.bankId, entry.content, pointCache)
               await tx.bankQuestion.create({
                 data: {
                   ...data,

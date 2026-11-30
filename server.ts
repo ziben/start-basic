@@ -64,6 +64,7 @@
  */
 
 import path from 'node:path'
+import { disconnectDb } from './src/infrastructure/db/prisma-client'
 import { readinessResponse } from './src/infrastructure/observability/health-check'
 import { flushLogs } from './src/modules/audit/shared/services/server-log-writer'
 import { initRuntimeConfig } from './src/shared/config/runtime-config'
@@ -97,7 +98,7 @@ const log = {
     console.log(`\x1b[33m[WARNING]\x1b[0m ${message}`)
   },
   error: (message: string) => {
-    console.log(`\x1b[31m[ERROR]\x1b[0m ${message}`)
+    console.error(`\x1b[31m[ERROR]\x1b[0m ${message}`)
   },
   header: (message: string) => {
     console.log(`\n\x1b[1m${message}\x1b[0m\n`)
@@ -243,6 +244,28 @@ function compressDataIfAppropriate(
   }
 }
 
+function isHashedStaticRoute(route: string): boolean {
+  return route.startsWith('/assets/')
+}
+
+function withSecurityHeaders(response: Response): Response {
+  const headers = new Headers(response.headers)
+  if (!headers.has('X-Content-Type-Options')) headers.set('X-Content-Type-Options', 'nosniff')
+  if (!headers.has('X-Frame-Options')) headers.set('X-Frame-Options', 'SAMEORIGIN')
+  if (!headers.has('Referrer-Policy')) headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
+  if (!headers.has('Permissions-Policy')) headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+  if (process.env.NODE_ENV === 'production' && !headers.has('Strict-Transport-Security')) {
+    headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+  }
+
+  const emptyBody = response.status === 204 || response.status === 304
+  return new Response(emptyBody ? null : response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  })
+}
+
 /**
  * Create response handler function with ETag and Gzip support
  */
@@ -250,19 +273,31 @@ function createResponseHandler(
   asset: InMemoryAsset,
 ): (req: Request) => Response {
   return (req: Request) => {
+    const cacheControl = asset.immutable
+      ? 'public, max-age=31536000, immutable'
+      : 'public, max-age=3600'
     const headers: Record<string, string> = {
       'Content-Type': asset.type,
-      'Cache-Control': asset.immutable
-        ? 'public, max-age=31536000, immutable'
-        : 'public, max-age=3600',
+      'Cache-Control': cacheControl,
+    }
+
+    if (ENABLE_GZIP && asset.gz) {
+      headers.Vary = 'Accept-Encoding'
     }
 
     if (ENABLE_ETAG && asset.etag) {
       const ifNone = req.headers.get('if-none-match')
       if (ifNone && ifNone === asset.etag) {
+        const notModifiedHeaders: Record<string, string> = {
+          ETag: asset.etag,
+          'Cache-Control': cacheControl,
+        }
+        if (ENABLE_GZIP && asset.gz) {
+          notModifiedHeaders.Vary = 'Accept-Encoding'
+        }
         return new Response(null, {
           status: 304,
-          headers: { ETag: asset.etag },
+          headers: notModifiedHeaders,
         })
       }
       headers.ETag = asset.etag
@@ -364,7 +399,7 @@ async function initializeStaticRoutes(
             gz,
             etag,
             type: metadata.type,
-            immutable: true,
+            immutable: isHashedStaticRoute(route),
             size: bytes.byteLength,
           }
           routes[route] = createResponseHandler(asset)
@@ -582,52 +617,37 @@ async function initializeServer() {
     `Memory usage: ${(memUsage.heapUsed / 1024 / 1024).toFixed(2)} MB / ${(memUsage.heapTotal / 1024 / 1024).toFixed(2)} MB`,
   )
 
+  const handleRequest = async (req: Request): Promise<Response> => {
+    const url = new URL(req.url)
+    const probe = await handleProbe(url.pathname)
+    if (probe) return withSecurityHeaders(probe)
+
+    const staticHandler = routes[url.pathname]
+    if (staticHandler) {
+      return withSecurityHeaders(await staticHandler(req))
+    }
+
+    try {
+      const res = await handler.fetch(req)
+      return withSecurityHeaders(res)
+    } catch (error) {
+      log.error(`Server handler error: ${String(error)}`)
+      return withSecurityHeaders(new Response('Internal Server Error', { status: 500 }))
+    }
+  }
+
   // Create Bun server
   const server = Bun.serve({
     port: SERVER_PORT,
 
-    fetch: ENABLE_PERF_LOGGING
-      ? withPerfMonitoring((req: Request) => {
-        const url = new URL(req.url)
-        const probe = handleProbe(url.pathname)
-        if (probe) return probe
-        const staticHandler = routes[url.pathname]
-        if (staticHandler) {
-          return staticHandler(req)
-        }
-
-        // Fallback to TanStack Start handler
-        try {
-          return handler.fetch(req)
-        } catch (error) {
-          log.error(`Server handler error: ${String(error)}`)
-          return new Response('Internal Server Error', { status: 500 })
-        }
-      })
-      : (req: Request) => {
-        const url = new URL(req.url)
-        const probe = handleProbe(url.pathname)
-        if (probe) return probe
-        const staticHandler = routes[url.pathname]
-        if (staticHandler) {
-          return staticHandler(req)
-        }
-
-        // Fallback to TanStack Start handler
-        try {
-          return handler.fetch(req)
-        } catch (error) {
-          log.error(`Server handler error: ${String(error)}`)
-          return new Response('Internal Server Error', { status: 500 })
-        }
-      },
+    fetch: ENABLE_PERF_LOGGING ? withPerfMonitoring(handleRequest) : handleRequest,
 
     // Global error handler
     error(error) {
       log.error(
         `Uncaught server error: ${error instanceof Error ? error.message : String(error)}`,
       )
-      return new Response('Internal Server Error', { status: 500 })
+      return withSecurityHeaders(new Response('Internal Server Error', { status: 500 }))
     },
   })
 
@@ -640,7 +660,7 @@ async function initializeServer() {
   // 优雅关闭处理
   const shutdown = async (signal: string) => {
     log.warning(`\nReceived ${signal}, shutting down gracefully...`)
-    server.stop()
+    await server.stop(true)
     const flushResult = await flushLogs()
     const remaining = flushResult.remainingSystem + flushResult.remainingAudit
     if (remaining > 0) {
@@ -648,6 +668,9 @@ async function initializeServer() {
         `日志队列退出时尚有 ${remaining} 条未写入数据库（system=${flushResult.remainingSystem}, audit=${flushResult.remainingAudit}），本地 JSONL 副本保留可离线恢复`
       )
     }
+    await disconnectDb().catch((err) => {
+      log.error(`Failed to disconnect Prisma client: ${String(err)}`)
+    })
     log.success('Server stopped')
     process.exit(0)
   }

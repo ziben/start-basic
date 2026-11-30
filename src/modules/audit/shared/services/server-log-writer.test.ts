@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   flushLogs,
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   auditCreateMany: vi.fn(),
   appendFile: vi.fn(),
   mkdir: vi.fn(),
+  logDir: 'test-logs',
 }))
 
 vi.mock('@/shared/lib/db', () => ({
@@ -23,7 +25,7 @@ vi.mock('@/shared/lib/db', () => ({
 }))
 vi.mock('~/infrastructure/config/runtime-config', () => ({
   getRuntimeConfig: (key: string) => {
-    if (key === 'log.dir') return 'test-logs'
+    if (key === 'log.dir') return mocks.logDir
     if (key === 'log.system.sampleRate') return 1
     if (key === 'log.system.sampleLevels') return [] as string[]
     return undefined
@@ -38,6 +40,7 @@ vi.mock('node:fs/promises', () => ({
 beforeEach(() => {
   vi.clearAllMocks()
   vi.useFakeTimers()
+  mocks.logDir = 'test-logs'
   ;(globalThis as Record<string, unknown>).__logQueue = undefined
   mocks.mkdir.mockResolvedValue(undefined)
   mocks.appendFile.mockResolvedValue(undefined)
@@ -119,5 +122,36 @@ describe('log queue fault boundaries', () => {
     expect(result).toEqual({ remainingSystem: 1, remainingAudit: 2 })
     expect(getLogQueueStats().dbWriteFailures).toBeGreaterThanOrEqual(2)
     expect(JSON.stringify(getLogQueueStats())).not.toContain('connection refused')
+  })
+
+  it('rejects path traversal in log.dir and handles mkdir errors without rejecting', async () => {
+    mocks.logDir = '../../outside-logs'
+    await writeAuditLog({ action: 'safe-path', targetType: 'question' })
+    expect(mocks.mkdir).toHaveBeenCalledWith(path.resolve(process.cwd(), 'logs'), { recursive: true })
+
+    mocks.mkdir.mockRejectedValueOnce(new Error('EROFS: read-only file system'))
+    await expect(writeAuditLog({ action: 'mkdir-fail', targetType: 'question' })).resolves.toBeUndefined()
+    expect(getLogQueueStats().localWriteFailures).toBe(1)
+    expect(getLogQueueStats().pendingAudit).toBe(2)
+  })
+
+  it('isolates poison entries after repeated failures so valid rows still flush', async () => {
+    mocks.auditCreateMany.mockImplementation(async ({ data }: { data: Array<{ action: string }> }) => {
+      if (data.some((row) => row.action === 'poison')) {
+        throw new Error('foreign key violation')
+      }
+      return { count: data.length }
+    })
+
+    await writeAuditLog({ action: 'good-1', targetType: 'question' })
+    await writeAuditLog({ action: 'poison', targetType: 'question' })
+    await writeAuditLog({ action: 'good-2', targetType: 'question' })
+
+    expect(await flushLogs()).toEqual({ remainingSystem: 0, remainingAudit: 3 })
+    expect(await flushLogs()).toEqual({ remainingSystem: 0, remainingAudit: 3 })
+    const result = await flushLogs()
+    expect(result).toEqual({ remainingSystem: 0, remainingAudit: 0 })
+    const singleCalls = mocks.auditCreateMany.mock.calls.filter((call) => call[0].data.length === 1)
+    expect(singleCalls.map((call) => call[0].data[0].action)).toEqual(['good-1', 'poison', 'good-2'])
   })
 })

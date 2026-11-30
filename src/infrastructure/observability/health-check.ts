@@ -11,7 +11,6 @@ export type ReadinessReport = {
   dependencies: {
     database: DependencyHealth
     cache: DependencyHealth
-    ai: DependencyHealth
     payment: DependencyHealth
   }
 }
@@ -20,15 +19,6 @@ export type ReadinessOptions = {
   env?: NodeJS.ProcessEnv
   databaseCheck?: () => Promise<void>
 }
-
-const AI_ENV_KEYS = {
-  gemini: 'GOOGLE_API_KEY',
-  openai: 'OPENAI_API_KEY',
-  deepseek: 'DEEPSEEK_API_KEY',
-  qwen: 'QWEN_API_KEY',
-  zhipu: 'ZHIPU_API_KEY',
-  ernie: 'ERNIE_API_KEY',
-} as const
 
 const PAYMENT_ENV_KEYS = [
   'WECHAT_APP_ID',
@@ -98,33 +88,6 @@ async function databaseHealth(check: () => Promise<void>): Promise<DependencyHea
   }
 }
 
-async function aiHealth(env: NodeJS.ProcessEnv): Promise<DependencyHealth> {
-  if (env.ENABLE_AI?.trim().toLowerCase() !== 'true') {
-    return { status: 'skipped', details: 'disabled' }
-  }
-
-  const provider = (env.AI_PROVIDER?.trim().toLowerCase() || 'gemini') as keyof typeof AI_ENV_KEYS
-  const key = AI_ENV_KEYS[provider] ?? AI_ENV_KEYS.gemini
-  const health = configurationHealth(env, [key])
-  if (health.status === 'skipped') return { status: 'degraded', details: `missing: ${key}` }
-
-  if (provider === 'gemini') {
-    return httpHealth(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(env[key]!)}`)
-  }
-
-  const baseUrl =
-    provider === 'openai'
-      ? env.OPENAI_BASE_URL || 'https://api.openai.com/v1'
-      : env[`${provider.toUpperCase()}_BASE_URL`] ||
-        ({
-          deepseek: 'https://api.deepseek.com/v1',
-          qwen: 'https://dashscope.aliyuncs.com/api/v2/apps/protocols/compatible-mode/v1',
-          zhipu: 'https://open.bigmodel.cn/api/paas/v4',
-          ernie: 'https://qianfan.baidubce.com/v2',
-        }[provider] ?? '')
-  return httpHealth(`${baseUrl.replace(/\/$/, '')}/models`, { authorization: `Bearer ${env[key]}` })
-}
-
 async function cacheHealth(env: NodeJS.ProcessEnv): Promise<DependencyHealth> {
   const restUrl = env.UPSTASH_REDIS_REST_URL?.trim()
   if (restUrl) {
@@ -152,14 +115,13 @@ function paymentHealth(env: NodeJS.ProcessEnv): DependencyHealth {
 export async function checkReadiness(options: ReadinessOptions = {}): Promise<ReadinessReport> {
   const env = options.env ?? process.env
   const database = await databaseHealth(options.databaseCheck ?? defaultDatabaseCheck)
-  const ai = await aiHealth(env)
   const payment = paymentHealth(env)
   const cache = await cacheHealth(env)
-  const ready = database.status === 'ok' && ai.status !== 'degraded' && payment.status !== 'degraded'
+  const ready = database.status === 'ok' && payment.status !== 'degraded'
 
   return {
     status: ready ? 'ready' : 'not_ready',
-    dependencies: { database, cache, ai, payment },
+    dependencies: { database, cache, payment },
   }
 }
 
