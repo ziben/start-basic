@@ -60,6 +60,17 @@ jobs:
       - name: Replay PostgreSQL migrations
         run: pnpm exec prisma migrate deploy --schema db/prisma/schema.prisma
 
+      - name: Seed PostgreSQL database
+        env:
+          SEED_ADMIN_PASSWORD: ${{ secrets.SEED_ADMIN_PASSWORD || 'ci-seed-admin-password-123456' }}
+        run: pnpm db:seed
+
+      - name: Run PostgreSQL integration smoke tests
+        env:
+          RUN_DB_INTEGRATION_TESTS: 'true'
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET || 'ci-integration-auth-secret-32-characters' }}
+        run: pnpm exec vitest run tests/integration
+
       - name: Run quality baseline
         run: pnpm check
 
