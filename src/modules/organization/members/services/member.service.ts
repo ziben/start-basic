@@ -224,6 +224,13 @@ export const MemberService = {
             throw new Error('批量删除成员失败')
         }
     },
+
+    /**
+     * 统计指定组织角色关联的成员数量
+     */
+    async countByOrganizationRoleId(organizationRoleId: string): Promise<number> {
+        return prisma.member.count({ where: { organizationRoleId } })
+    },
 }
 
 export default MemberService

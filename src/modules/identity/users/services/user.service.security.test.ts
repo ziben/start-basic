@@ -9,7 +9,6 @@ const mocks = vi.hoisted(() => ({
   userDeleteMany: vi.fn(),
   sessionDeleteMany: vi.fn(),
   accountDeleteMany: vi.fn(),
-  memberDeleteMany: vi.fn(),
   authCreateUser: vi.fn(),
 }))
 
@@ -33,9 +32,6 @@ vi.mock('@/shared/lib/db', () => ({
         },
         account: {
           deleteMany: mocks.accountDeleteMany,
-        },
-        member: {
-          deleteMany: mocks.memberDeleteMany,
         },
       }),
   },

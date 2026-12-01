@@ -3,9 +3,22 @@
  * [迁移自 admin/shared/services/account.service.ts]
  */
 
-import prisma from '@/shared/lib/db'
+import prisma, { getDb } from '@/shared/lib/db'
 import { assertCanManageTargetRole } from '~/modules/identity/shared/utils/user-admin-utils'
 import { auth } from '~/modules/auth/shared/lib/auth'
+
+/**
+ * 返回已认证用户绑定的微信 openid。
+ */
+export async function getWeChatOpenId(userId: string): Promise<string | null> {
+    const db = await getDb()
+    const account = await db.account.findFirst({
+        where: { userId, providerId: 'wechat' },
+        select: { idToken: true },
+    })
+
+    return account?.idToken ?? null
+}
 
 export type AdminAccountOverview = {
     session: {
@@ -158,6 +171,8 @@ export const AccountService = {
             throw error instanceof Error ? error : new Error('解绑账号失败')
         }
     },
+
+    getWeChatOpenId,
 }
 
 export default AccountService

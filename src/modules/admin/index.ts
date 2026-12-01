@@ -1,10 +1,9 @@
-export * from './features/navigation'
-export * from './features/identity'
+export * from '~/modules/navigation/admin'
+export * from '~/modules/identity'
 export * from '~/modules/organization'
 export * from './features/i18n'
-export * from './features/audit'
+export * from '~/modules/audit/admin'
 export * from '~/modules/rbac'
 export * from '~/modules/system-config'
 export * from './features/module-diagnostics'
 export * from '~/shared/hooks/use-translation'
-

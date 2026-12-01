@@ -31,13 +31,15 @@ export async function initAuth() {
       // 获取数据库实例
       const prisma = await getDb()
 
+      // 先初始化模块（确保 rbacDataProvider 等已注册），再加载权限配置
+      const { moduleRegistry } = await import('~/modules')
+      await moduleRegistry.initializeAll()
+
       // 加载权限配置
       const { globalAc, orgAc, globalRoles, orgRoles } = await getAccessControl(prisma)
 
       // 创建 better-auth 实例
       const trustedOrigins = getRuntimeConfig('auth.trustedOrigins')
-      const { moduleRegistry } = await import('~/modules')
-      await moduleRegistry.initializeAll()
       const plugins = moduleRegistry.getBetterAuthServerPlugins({
         globalAc,
         orgAc,

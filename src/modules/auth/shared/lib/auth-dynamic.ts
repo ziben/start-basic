@@ -5,6 +5,7 @@
 
 import { createAccessControl } from 'better-auth/plugins/access'
 import type { PrismaClient } from '~/generated/prisma/client'
+import { getRbacProvider } from './rbac-provider'
 
 /**
  * 从数据库加载权限配置并创建 access control
@@ -12,10 +13,8 @@ import type { PrismaClient } from '~/generated/prisma/client'
 export async function loadAccessControl(prisma: PrismaClient) {
   console.log('🔄 从数据库加载权限配置...')
 
-  // 1. 加载所有资源和操作
-  const resources = await prisma.resource.findMany({
-    include: { actions: true },
-  })
+  const provider = await getRbacProvider()
+  const { resources, roles } = await provider.loadAccessControlData(prisma)
 
   // 2. 构建 statement（资源-操作映射）
   const statement: Record<string, string[]> = {}
@@ -42,24 +41,7 @@ export async function loadAccessControl(prisma: PrismaClient) {
   const globalAc = createAccessControl(globalStatement)
   const orgAc = createAccessControl(orgStatement)
 
-  // 4. 加载角色和权限
-  const roles = await prisma.role.findMany({
-    where: { isActive: true },
-    include: {
-      rolePermissions: {
-        include: {
-          permission: {
-            include: {
-              resource: true,
-              action: true,
-            },
-          },
-        },
-      },
-    },
-  })
-
-  // 5. 构建角色定义
+  // 4. 构建角色定义
   const globalRoles: Record<string, any> = {}
   const orgRoles: Record<string, any> = {}
 
@@ -147,21 +129,8 @@ export async function getRolePermissions(
   scope: 'GLOBAL' | 'ORGANIZATION'
 ): Promise<string[]> {
   const fullRoleName = `${scope}:${roleName}`
-  
-  const role = await prisma.role.findUnique({
-    where: { name: fullRoleName },
-    include: {
-      rolePermissions: {
-        include: {
-          permission: true,
-        },
-      },
-    },
-  })
-
-  if (!role) return []
-
-  return role.rolePermissions.map((rp) => rp.permission.code)
+  const provider = await getRbacProvider()
+  return provider.getRolePermissions(prisma, fullRoleName)
 }
 
 /**

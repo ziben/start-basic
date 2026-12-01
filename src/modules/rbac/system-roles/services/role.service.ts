@@ -4,7 +4,8 @@
  * [迁移自 admin/shared/services/role.service.ts]
  */
 
-import prisma from '@/shared/lib/db'
+import { UserService } from '~/modules/identity/users/services/user.service'
+import { NavGroupService } from '~/modules/navigation/shared/navgroup/services/navgroup.service'
 
 // ============ 类型定义 ============
 
@@ -111,10 +112,7 @@ export const RoleService = {
             }
 
             // 获取关联的导航组
-            const navGroups = await prisma.roleNavGroup.findMany({
-                where: { roleName: name },
-                include: { navGroup: true }
-            })
+            const navGroups = await NavGroupService.getByRoleName(name)
 
             return {
                 ...role,
@@ -136,13 +134,7 @@ export const RoleService = {
                 throw new Error('角色不存在')
             }
 
-            // 直接更新用户角色
-            await prisma.user.update({
-                where: { id: userId },
-                data: { role }
-            })
-
-            return { success: true as const }
+            return await UserService.setRole(userId, role)
         } catch (error) {
             console.error('设置用户角色失败:', error)
             throw error instanceof Error ? error : new Error('设置用户角色失败')
@@ -159,24 +151,7 @@ export const RoleService = {
                 throw new Error('角色不存在')
             }
 
-            return await prisma.$transaction(async (tx) => {
-                // 1. 删除原有的关联
-                await tx.roleNavGroup.deleteMany({
-                    where: { roleName },
-                })
-
-                // 2. 创建新的关联
-                if (navGroupIds.length > 0) {
-                    await tx.roleNavGroup.createMany({
-                        data: navGroupIds.map((navGroupId) => ({
-                            roleName,
-                            navGroupId,
-                        })),
-                    })
-                }
-
-                return { success: true as const }
-            })
+            return await NavGroupService.replaceRoleNavGroups(roleName, navGroupIds)
         } catch (error) {
             console.error('分配菜单组失败:', error)
             throw error instanceof Error ? error : new Error('分配菜单组失败')

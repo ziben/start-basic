@@ -8,9 +8,9 @@ import {
 } from './shared/services/payment-order-status.service'
 
 describe('paymentModule', () => {
-  it('declares auth dependency, stable services, and event names', () => {
+  it('declares auth and identity dependencies, stable services, and event names', () => {
     expect(paymentModule.key).toBe('payment')
-    expect(paymentModule.dependencies).toEqual(['auth'])
+    expect(paymentModule.dependencies).toEqual(['auth', 'identity'])
     expect(paymentModule.exports?.services).toEqual({
       createPrepayOrder,
       queryPaymentOrderStatus,

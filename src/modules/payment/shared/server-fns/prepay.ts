@@ -41,8 +41,10 @@ export async function handleCreatePrepayOrder(
   data: z.infer<typeof PrepayRequestSchema>,
   headers: Headers
 ): Promise<Awaited<ReturnType<typeof createPrepayOrder>>> {
+  const { assertModuleEnabled } = await import('~/modules/module-flags')
+  assertModuleEnabled('payment')
   const { auth } = await import('../../../auth/shared/lib/auth')
-  const { getWeChatOpenId } = await import('../../../auth/shared/services/account.service')
+  const { getWeChatOpenId } = await import('~/modules/identity/account/services/account.service')
   const { getDb } = await import('~/shared/lib/db')
   const { getWeChatPayClient } = await import('../lib/wechat-pay')
 
@@ -81,11 +83,15 @@ async function getPaymentRequestContext(headers: Headers): Promise<PaymentReques
 }
 
 export async function handleQueryOrderStatus(orderId: string, headers: Headers): Promise<PaymentOrderStatusResult> {
+  const { assertModuleEnabled } = await import('~/modules/module-flags')
+  assertModuleEnabled('payment')
   const { sessionUserId, prisma } = await getPaymentRequestContext(headers)
   return queryPaymentOrderStatus({ orderId, sessionUserId, prisma })
 }
 
 export async function handleSyncOrderStatus(orderId: string, headers: Headers): Promise<SyncPaymentOrderStatusResult> {
+  const { assertModuleEnabled } = await import('~/modules/module-flags')
+  assertModuleEnabled('payment')
   const { getWeChatPayClient } = await import('../lib/wechat-pay')
   const { onPaymentSuccess } = await import('./notify')
   const { sessionUserId, prisma } = await getPaymentRequestContext(headers)
@@ -101,6 +107,8 @@ export async function handleSyncOrderStatus(orderId: string, headers: Headers): 
 }
 
 export async function handleCloseOrder(orderId: string, headers: Headers): Promise<ClosePaymentOrderResult> {
+  const { assertModuleEnabled } = await import('~/modules/module-flags')
+  assertModuleEnabled('payment')
   const { getWeChatPayClient } = await import('../lib/wechat-pay')
   const { sessionUserId, prisma } = await getPaymentRequestContext(headers)
   const wechatPayClient = await getWeChatPayClient()

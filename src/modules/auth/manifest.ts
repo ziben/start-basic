@@ -4,17 +4,7 @@ export const authManifest = defineManifest({
   key: 'auth',
   version: '1.0.0',
   dependencies: [],
-  ownedTables: [
-    'user',
-    'account',
-    'session',
-    'verification',
-    'member',
-    'role',
-    'rolePermission',
-    'organizationRole',
-    'organizationRolePermission',
-  ],
+  ownedTables: ['verification'],
   configKeys: ['auth.trustedOrigins'],
   betterAuth: {
     serverPluginIds: ['bearer', 'username', 'organization', 'admin', 'wechat-oauth', 'user-created-hooks'],

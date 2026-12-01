@@ -236,12 +236,11 @@ export const deleteOrganizationRoleFn = createServerFn({ method: 'POST' })
   .validator(z.object({ id: z.string().min(1) }))
   .handler(async ({ data }: { data: { id: string } }) => {
     await requireAdmin('DeleteOrganizationRole')
+    const { MemberService } = await import('~/modules/organization/members/services/member.service')
     const prisma = (await import('@/shared/lib/db')).default
 
     // 检查是否有成员使用此角色
-    const membersCount = await prisma.member.count({
-      where: { organizationRoleId: data.id },
-    })
+    const membersCount = await MemberService.countByOrganizationRoleId(data.id)
 
     if (membersCount > 0) {
       throw new ServiceError('CONFLICT', `无法删除：还有 ${membersCount} 个成员使用此角色`)

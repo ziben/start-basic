@@ -3,7 +3,15 @@ import { defineManifest } from '~/core/module-registry'
 export const rbacManifest = defineManifest({
   key: 'rbac',
   version: '1.0.0',
-  dependencies: ['auth', 'navigation', 'organization'],
+  dependencies: ['auth', 'identity', 'navigation', 'organization'],
+  ownedTables: [
+    'role',
+    'permission',
+    'resource',
+    'rolePermission',
+    'organizationRole',
+    'organizationRolePermission',
+  ],
   navigation: [
     {
       group: '用户与权限',

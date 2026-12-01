@@ -85,10 +85,10 @@ describe('module boundaries', () => {
 
   it('flags prisma aliases, destructuring, and getDb handles that bypass ownership', () => {
     const alias = 'const p = prisma\nexport const f = () => p.user.findFirst({ where: { id: "1" } })'
-    expect(findTableViolations(alias, 'payment')).toContain('p.user (auth)')
+    expect(findTableViolations(alias, 'payment')).toContain('p.user (identity)')
 
     const destructured = 'const { user } = prisma\nexport const g = () => user.findFirst({ where: { id: "1" } })'
-    expect(findTableViolations(destructured, 'payment')).toContain('user (auth)')
+    expect(findTableViolations(destructured, 'payment')).toContain('user (identity)')
 
     const dbHandle = 'const db = await getDb()\nexport const h = () => db.auditLog.createMany({ data: [] })'
     expect(findTableViolations(dbHandle, 'payment')).toContain('db.auditLog (audit)')
@@ -102,6 +102,7 @@ describe('module boundaries', () => {
       findTableViolations('const db = await getDb()\nexport const f = () => db.paymentOrder.findFirst()', 'payment')
     ).toEqual([])
     expect(findTableViolations("prisma.user.findUnique({ where: { id: '1' } })", 'identity')).toEqual([])
+    expect(findTableViolations("prisma.user.findUnique({ where: { id: '1' } })", 'rbac')).toContain('prisma.user (identity)')
     expect(isDataLayerPath('src/modules/rbac/services/role-assignment.service.ts')).toBe(true)
     expect(isDataLayerPath('src/modules/payment/features/order-page.tsx')).toBe(false)
   })
@@ -127,7 +128,7 @@ describe('module boundaries', () => {
 
   it('constrains unregistered module directories to the documented page-organization allowlist', () => {
     const PAGE_ORGANIZATION_DIRS: Record<string, string> = {
-      admin: '旧管理端兼容层：仅转发到 payment/audit/navigation 等真实实现',
+      admin: '管理端页面组织目录：保留 i18n、module-diagnostics 与 shared 布局辅助',
       dashboard: '仪表盘展示组件目录，不含数据访问',
       mobile: '移动端页面组织目录，复用 Web 路由',
       settings: '设置页面组织目录',
@@ -164,28 +165,11 @@ describe('module boundaries', () => {
     expect(violations).toEqual([])
   })
 
-  it('keeps the old admin payment feature index as a compatibility re-export', () => {
-    const indexPath = join(process.cwd(), 'src/modules/admin/features/payment/index.ts')
-    const content = readFileSync(indexPath, 'utf8')
+  it('removes retired legacy admin/features re-export shells', () => {
+    const retired = ['audit', 'identity', 'navigation', 'organization', 'payment', 'rbac', 'system-config']
+    const remaining = retired.filter((dir) => existsSync(join(process.cwd(), 'src/modules/admin/features', dir)))
 
-    expect(content).toContain("export * from '~/modules/payment/admin'")
-    expect(content).not.toContain('prisma.paymentOrder')
-  })
-
-  it('keeps admin payment server functions delegated to the payment admin adapter', () => {
-    const serverFnPath = join(process.cwd(), 'src/modules/payment/admin/server-fns/payment-order.fn.ts')
-    const content = readFileSync(serverFnPath, 'utf8')
-
-    expect(content).toContain("import('../services/payment-order-admin.service')")
-    expect(content).not.toContain('../services/payment-order.service')
-  })
-
-  it('keeps the legacy admin payment feature directory as a thin compatibility entry', () => {
-    const legacyFiles = collectSourceFiles(join(process.cwd(), 'src/modules/admin/features/payment')).map((file) =>
-      relative(process.cwd(), file).replace(/\\/g, '/')
-    )
-
-    expect(legacyFiles).toEqual(['src/modules/admin/features/payment/index.ts'])
+    expect(remaining).toEqual([])
   })
 
   it('keeps the admin payment route mounted to the payment module admin page', () => {
@@ -209,14 +193,6 @@ describe('module boundaries', () => {
     const content = readFileSync(serverFnPath, 'utf8')
 
     expect(content).toContain('createServerOnlyFn(async (scope: SidebarScope)')
-  })
-
-  it('keeps the legacy admin audit feature directory as a thin compatibility entry', () => {
-    const legacyFiles = collectSourceFiles(join(process.cwd(), 'src/modules/admin/features/audit')).map((file) =>
-      relative(process.cwd(), file).replace(/\\/g, '/')
-    )
-
-    expect(legacyFiles).toEqual(['src/modules/admin/features/audit/index.ts'])
   })
 
   it('keeps the admin audit route mounted to the audit module admin page', () => {
@@ -253,12 +229,8 @@ describe('module boundaries', () => {
 
 const TABLE_OWNER: Record<string, string> = collectTableOwners()
 
-// 历史遗留的直接跨所有权访问，显式记录；重新划分所有权前不得扩大（STA-19）。
-const PRISMA_OWNERSHIP_EXCEPTIONS: Record<string, readonly string[]> = {
-  identity: ['auth'],
-  organization: ['auth'],
-  rbac: ['auth', 'navigation'],
-}
+// 所有跨模块数据访问均须通过目标模块服务或提供器完成，禁止直接跨表豁免。
+const PRISMA_OWNERSHIP_EXCEPTIONS: Record<string, readonly string[]> = {}
 
 const PRISMA_CRUD = 'findUnique|findFirst|findMany|create|createMany|update|updateMany|delete|deleteMany|upsert|count|aggregate|groupBy'
 

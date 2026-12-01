@@ -262,7 +262,7 @@ export const UserService = {
             await prisma.$transaction(async (tx) => {
                 await tx.session.deleteMany({ where: { userId: id } })
                 await tx.account.deleteMany({ where: { userId: id } })
-                await tx.member.deleteMany({ where: { userId: id } })
+                // Member.user 已在 db/prisma/schema.prisma 配置 onDelete: Cascade，删除用户时由数据库级联清理成员关系
                 await tx.user.delete({ where: { id } })
             })
 
@@ -292,7 +292,7 @@ export const UserService = {
             const deletedCount = await prisma.$transaction(async (tx) => {
                 await tx.session.deleteMany({ where: { userId: { in: ids } } })
                 await tx.account.deleteMany({ where: { userId: { in: ids } } })
-                await tx.member.deleteMany({ where: { userId: { in: ids } } })
+                // Member.user 已在 db/prisma/schema.prisma 配置 onDelete: Cascade，批量删除用户时由数据库级联清理成员关系
                 const deleted = await tx.user.deleteMany({ where: { id: { in: ids } } })
                 return deleted.count
             })
@@ -351,6 +351,17 @@ export const UserService = {
             console.error('批量封禁用户失败:', error)
             throw new Error('批量封禁用户失败')
         }
+    },
+
+    /**
+     * 更新用户角色
+     */
+    async setRole(userId: string, role: string) {
+        await prisma.user.update({
+            where: { id: userId },
+            data: { role },
+        })
+        return { success: true as const }
     },
 }
 

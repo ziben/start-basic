@@ -263,6 +263,31 @@ export const NavGroupService = {
             throw new Error('更新用户菜单组可见性失败')
         }
     },
+
+    /**
+     * 获取角色关联的菜单组
+     */
+    async getByRoleName(roleName: string) {
+        return prisma.roleNavGroup.findMany({
+            where: { roleName },
+            include: { navGroup: true },
+        })
+    },
+
+    /**
+     * 全量替换角色关联的菜单组
+     */
+    async replaceRoleNavGroups(roleName: string, navGroupIds: string[]) {
+        return prisma.$transaction(async (tx: TransactionClient) => {
+            await tx.roleNavGroup.deleteMany({ where: { roleName } })
+            if (navGroupIds.length > 0) {
+                await tx.roleNavGroup.createMany({
+                    data: navGroupIds.map((navGroupId) => ({ roleName, navGroupId })),
+                })
+            }
+            return { success: true as const }
+        })
+    },
 }
 
 export default NavGroupService

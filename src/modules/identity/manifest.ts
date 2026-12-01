@@ -4,6 +4,7 @@ export const identityManifest = defineManifest({
   key: 'identity',
   version: '1.0.0',
   dependencies: ['auth'],
+  ownedTables: ['user', 'account', 'session'],
   navigation: [
     {
       group: '用户与权限',
@@ -15,5 +16,10 @@ export const identityManifest = defineManifest({
       ],
     },
   ],
-  exports: [],
+  exports: [
+    {
+      name: 'services',
+      keys: ['AccountService', 'SessionService', 'UserService'],
+    },
+  ],
 })

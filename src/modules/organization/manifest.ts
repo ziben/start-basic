@@ -4,7 +4,7 @@ export const organizationManifest = defineManifest({
   key: 'organization',
   version: '1.0.0',
   dependencies: ['auth', 'identity'],
-  ownedTables: ['organization', 'department', 'invitation'],
+  ownedTables: ['organization', 'department', 'member', 'invitation'],
   navigation: [
     {
       group: '组织管理',

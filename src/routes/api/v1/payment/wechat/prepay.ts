@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { auth } from '~/modules/auth/shared/lib/auth'
-import { getWeChatOpenId } from '~/modules/auth/shared/services/account.service'
+import { getWeChatOpenId } from '~/modules/identity/account/services/account.service'
 import { assertModuleEnabled } from '~/modules/module-flags'
 import { PrepayRequestSchema } from '~/modules/payment/shared/schemas/prepay'
 import { createPrepayOrder } from '~/modules/payment/shared/services/create-prepay-order.service'

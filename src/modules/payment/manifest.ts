@@ -3,7 +3,7 @@ import { defineManifest } from '~/core/module-registry'
 export const paymentManifest = defineManifest({
   key: 'payment',
   version: '1.0.0',
-  dependencies: ['auth'],
+  dependencies: ['auth', 'identity'],
   featureFlag: 'module.payment.enabled',
   routePrefixes: ['/admin/payment', '/api/v1/payment', '/api/payment'],
   ownedTables: ['paymentOrder'],
