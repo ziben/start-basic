@@ -1,4 +1,7 @@
+import { loadLocalEnv } from '../../src/infrastructure/env/load-local-env'
 import { seedBase } from './seeds/base'
+
+loadLocalEnv()
 
 export { seedBase }
 

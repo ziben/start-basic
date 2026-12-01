@@ -5,6 +5,7 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import { fileURLToPath } from 'node:url'
 import Inspect from 'vite-plugin-inspect'
 import { defineConfig } from 'vitest/config'
+import { loadLocalEnv } from './src/infrastructure/env/load-local-env'
 
 const SRC_DIR = `${normalizePath(fileURLToPath(new URL('./src', import.meta.url)))}/`
 const JSDOM_TS_TESTS = [
@@ -13,7 +14,12 @@ const JSDOM_TS_TESTS = [
   'src/shared/hooks/use-translation.test.ts',
 ]
 
-export default defineConfig(({ command }) => ({
+export default defineConfig(({ command }) => {
+  if (command === 'serve' && !process.env.VITEST) {
+    loadLocalEnv()
+  }
+
+  return {
   server: {
     allowedHosts: true,
   },
@@ -129,4 +135,5 @@ export default defineConfig(({ command }) => ({
       reportsDirectory: './coverage',
     },
   },
-}))
+  }
+})

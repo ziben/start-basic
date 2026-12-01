@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { initRuntimeConfig } from '~/infrastructure/config/runtime-config'
+import { loadLocalEnv } from '~/infrastructure/env/load-local-env'
 import { flushLogs } from '~/modules/audit/shared/services/server-log-writer'
 import { getAuth } from '~/modules/auth/shared/lib/auth'
 import { getDefaultNavigationRoleNames, getRoleNameById } from '~/modules/auth/shared/services/role.service'
@@ -13,6 +14,10 @@ import { closePaymentOrder, syncPaymentOrderStatus } from '~/modules/payment/sha
 import { QuestionBankService } from '~/modules/question-bank/shared/services/question-bank.service'
 import { RuntimeConfigService, SECRET_MASK } from '~/modules/system-config/services/runtime-config.service'
 import { disconnectDb, getDb } from '~/shared/lib/db'
+
+if (process.env.RUN_DB_INTEGRATION_TESTS === 'true') {
+  loadLocalEnv()
+}
 
 const shouldRunDbIntegration =
   process.env.RUN_DB_INTEGRATION_TESTS === 'true' && Boolean(process.env.DATABASE_URL?.trim())

@@ -1,4 +1,6 @@
-import 'dotenv/config'
+import { loadLocalEnv } from '../src/infrastructure/env/load-local-env'
+
+loadLocalEnv()
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'

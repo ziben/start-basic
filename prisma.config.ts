@@ -1,4 +1,6 @@
-import 'dotenv/config'
+import { loadLocalEnv } from './src/infrastructure/env/load-local-env'
+
+loadLocalEnv()
 import { defineConfig } from 'prisma/config'
 import { getDatabaseUrl } from './src/infrastructure/db/database-url'
 

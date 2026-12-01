@@ -1,4 +1,6 @@
-import 'dotenv/config'
+import { loadLocalEnv } from '../src/infrastructure/env/load-local-env'
+
+loadLocalEnv()
 import { writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
