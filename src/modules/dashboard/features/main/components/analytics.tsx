@@ -1,5 +1,7 @@
+import { Suspense, lazy } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { AnalyticsChart } from './analytics-chart'
+import { Skeleton } from '@/components/ui/skeleton'
+const AnalyticsChart = lazy(() => import('./analytics-chart').then((m) => ({ default: m.AnalyticsChart })))
 
 export function Analytics() {
   return (
@@ -10,7 +12,9 @@ export function Analytics() {
           <CardDescription>Weekly clicks and unique visitors</CardDescription>
         </CardHeader>
         <CardContent className='px-6'>
-          <AnalyticsChart />
+          <Suspense fallback={<Skeleton className='h-[300px] w-full rounded-lg' />}>
+            <AnalyticsChart />
+          </Suspense>
         </CardContent>
       </Card>
       <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>

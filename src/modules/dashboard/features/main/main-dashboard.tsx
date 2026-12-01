@@ -1,10 +1,12 @@
+import { Suspense, lazy } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Main } from '@/components/layout/main'
 import { TopNav } from '@/components/layout/top-nav'
 import { Analytics } from './components/analytics'
-import { Overview } from './components/overview'
+const Overview = lazy(() => import('./components/overview').then((m) => ({ default: m.Overview })))
 import { RecentSales } from './components/recent-sales'
 
 export default function Dashboard() {
@@ -130,7 +132,9 @@ export default function Dashboard() {
                   <CardTitle>Overview</CardTitle>
                 </CardHeader>
                 <CardContent className='ps-2'>
-                  <Overview />
+                  <Suspense fallback={<Skeleton className='h-[350px] w-full rounded-lg' />}>
+                    <Overview />
+                  </Suspense>
                 </CardContent>
               </Card>
               <Card className='col-span-1 lg:col-span-3'>
