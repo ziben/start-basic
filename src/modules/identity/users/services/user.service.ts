@@ -12,7 +12,7 @@ import {
     serializeAdminUsers,
     isValidUserSortField,
     type PrismaUser,
-} from '~/modules/admin/shared/utils/admin-utils'
+} from '~/modules/identity/shared/utils/user-admin-utils'
 import { auth } from '~/modules/auth/shared/lib/auth'
 import { ServiceError } from '~/shared/utils/service-error'
 
@@ -170,10 +170,10 @@ export const UserService = {
                 },
             })
 
-            // 3. 触发用户创建钩子
+            // 3. 发布用户创建事件
             try {
-                const { fireUserCreatedHooks } = await import('~/modules/admin/shared/lib/user-hooks')
-                await fireUserCreatedHooks({
+                const { appEventBus } = await import('~/modules/events')
+                await appEventBus.emit('auth.user.created', {
                     userId: updated.id,
                     email: updated.email,
                     name: updated.name,

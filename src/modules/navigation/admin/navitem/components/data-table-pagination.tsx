@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import type { RowData } from '~/shared/lib/tanstack-table'
 import { Table } from '~/shared/lib/tanstack-table'
 import { Button } from '@/components/ui/button'

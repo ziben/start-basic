@@ -126,6 +126,14 @@ export const OrganizationService = {
         }
     },
 
+    async exists(id: string): Promise<boolean> {
+        const record = await prisma.organization.findUnique({
+            where: { id },
+            select: { id: true },
+        })
+        return Boolean(record)
+    },
+
     /**
      * 获取单个组织
      */

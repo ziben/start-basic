@@ -4,7 +4,7 @@
  */
 import { z } from 'zod'
 import { createServerFn } from '@tanstack/react-start'
-import { requireAdmin } from '~/modules/admin/shared/server-fns/auth'
+import { requireAdmin } from '~/shared/server-fns/require-admin'
 import DepartmentService from '../services/department.service'
 
 // ============ Schema 定义 ============

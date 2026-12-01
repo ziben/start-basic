@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { bulkDeleteUsersFn } from '~/modules/identity/users/server-fns/user.fn'
 import { adminUsersQueryKeys } from '~/shared/lib/query-keys'
 import type { RowData } from '~/shared/lib/tanstack-table'

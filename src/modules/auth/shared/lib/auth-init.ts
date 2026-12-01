@@ -6,12 +6,9 @@
 import { betterAuth, type Auth } from 'better-auth'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { prismaAdapter } from 'better-auth/adapters/prisma'
-import { admin, username, organization, bearer } from 'better-auth/plugins'
 import { getDb } from '@/shared/lib/db'
 import { getRuntimeConfig } from '~/infrastructure/config/runtime-config'
 import { getAccessControl } from './auth-dynamic'
-import { wechatOAuth } from './plugins/wechat-oauth'
-import { userCreatedPlugin } from './plugins/user-created-plugin'
 
 let authInstance: Auth<any> | null = null
 let initPromise: Promise<Auth<any>> | null = null
@@ -39,6 +36,15 @@ export async function initAuth() {
 
       // 创建 better-auth 实例
       const trustedOrigins = getRuntimeConfig('auth.trustedOrigins')
+      const { moduleRegistry } = await import('~/modules')
+      await moduleRegistry.initializeAll()
+      const plugins = moduleRegistry.getBetterAuthServerPlugins({
+        globalAc,
+        orgAc,
+        globalRoles,
+        orgRoles,
+        env: process.env,
+      })
 
       const instance = betterAuth({
         trustedOrigins: trustedOrigins.length > 0 ? trustedOrigins : undefined,
@@ -59,39 +65,7 @@ export async function initAuth() {
           enabled: true,
           requireEmailVerification: false,
         },
-        plugins: [
-          bearer(),
-          username(),
-          organization({
-            teams: { enabled: false }, // 禁用 teams，使用 OrganizationRole
-            allowUserToCreateOrganization: true,
-            organizationLimit: 10,
-            dynamicAccessControl: {
-              enabled: true,
-              ac: orgAc,
-              roles: orgRoles,
-            },
-          }),
-          admin({
-            defaultRole: 'user',
-            adminRoles: ['admin', 'superadmin'],
-            ac: globalAc,
-            roles: globalRoles,
-          }),
-          // 微信 OAuth 登录
-          ...(process.env.WECHAT_APP_ID && process.env.WECHAT_APP_SECRET
-            ? [
-                wechatOAuth({
-                  appId: process.env.WECHAT_APP_ID,
-                  appSecret: process.env.WECHAT_APP_SECRET,
-                  syntheticEmailDomain: 'wechat.local',
-                  debug: process.env.NODE_ENV === 'development',
-                }),
-              ]
-            : []),
-          // 用户创建钩子插件
-          userCreatedPlugin(),
-        ],
+        plugins,
         user: {
           additionalFields: {
             displayUsername: { type: 'string', required: false },

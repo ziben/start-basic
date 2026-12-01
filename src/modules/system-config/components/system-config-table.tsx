@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AdminDataTable } from '@/modules/admin/shared/components/admin-data-table'
+import { AdminDataTable } from '@/components/data-table/admin-data-table'
 import { useTableColumnVisibility } from '@/shared/hooks/use-table-column-visibility'
 import { type NavigateFn, useTableUrlState } from '@/shared/hooks/use-table-url-state'
 import { dataTableFeatures, tableFeatures } from '~/shared/lib/tanstack-table'

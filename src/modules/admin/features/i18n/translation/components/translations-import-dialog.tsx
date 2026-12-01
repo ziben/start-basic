@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { showSubmittedData } from '@/shared/utils/show-submitted-data'
 import { Button } from '@/components/ui/button'
 import {

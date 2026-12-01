@@ -1,7 +1,7 @@
 import { getErrorMessage } from '@/shared/lib/error-handler'
 import { toast } from 'sonner'
 import { useDeleteTranslation } from '~/modules/admin/features/i18n/translation/hooks/use-translation-api'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { TranslationsMutateDrawer } from './translations-mutate-drawer'
 import { useTranslations } from './translations-provider'

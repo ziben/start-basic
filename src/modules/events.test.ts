@@ -41,4 +41,33 @@ describe('app events', () => {
       enabledConfigCount: 2,
     }))
   })
+
+  it('isolates handler failures and reports via onError without blocking sibling handlers', async () => {
+    const errors: Array<{ type: string; message: string }> = []
+    const bus = createAppEventBus({
+      onError: (err, type) => {
+        errors.push({ type: String(type), message: err instanceof Error ? err.message : String(err) })
+      },
+    })
+    const failing = vi.fn().mockRejectedValueOnce(new Error('listener boom'))
+    const healthy = vi.fn()
+
+    bus.on('auth.user.created', failing)
+    bus.on('auth.user.created', healthy)
+
+    await expect(
+      bus.emit('auth.user.created', {
+        userId: 'u1',
+        email: 'u1@example.com',
+        name: 'User 1',
+      })
+    ).resolves.toBeUndefined()
+
+    expect(healthy).toHaveBeenCalledWith({
+      userId: 'u1',
+      email: 'u1@example.com',
+      name: 'User 1',
+    })
+    expect(errors).toEqual([{ type: 'auth.user.created', message: 'listener boom' }])
+  })
 })

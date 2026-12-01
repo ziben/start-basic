@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { createServerFn } from '@tanstack/react-start'
 // ============ 认证辅助函数 ============
 
-import { requireAdmin } from '~/modules/admin/shared/server-fns/auth'
+import { requireAdmin } from '~/shared/server-fns/require-admin'
 
 // ============ Schema 定义 ============
 

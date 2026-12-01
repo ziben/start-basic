@@ -1,9 +1,11 @@
 import { defineModule } from '~/core/module-registry'
+import { identityManifest } from './manifest'
 
 export const identityModule = defineModule({
-  key: 'identity',
-  version: '1.0.0',
-  dependencies: ['auth'],
+  key: identityManifest.key,
+  version: identityManifest.version,
+  dependencies: identityManifest.dependencies,
+  manifest: identityManifest,
 })
 
 export type IdentityModule = typeof identityModule

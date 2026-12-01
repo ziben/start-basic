@@ -1,8 +1,12 @@
-export type EventMap = Record<string, unknown>
+export type EventMap = object
 
 export type EventHandler<TPayload> = (payload: TPayload) => void | Promise<void>
 
 export type Unsubscribe = () => void
+
+export interface EventBusOptions<TEvents extends EventMap> {
+  onError?: (error: unknown, type: keyof TEvents) => void
+}
 
 export interface EventBus<TEvents extends EventMap> {
   emit<TKey extends keyof TEvents>(type: TKey, payload: TEvents[TKey]): Promise<void>
@@ -19,7 +23,9 @@ export interface EventBus<TEvents extends EventMap> {
 
 type UnknownHandler = (payload: unknown) => void | Promise<void>
 
-export function createEventBus<TEvents extends EventMap>(): EventBus<TEvents> {
+export function createEventBus<TEvents extends EventMap>(
+  options?: EventBusOptions<TEvents>
+): EventBus<TEvents> {
   const handlers = new Map<keyof TEvents, Set<UnknownHandler>>()
 
   const removeHandler = <TKey extends keyof TEvents>(
@@ -39,9 +45,20 @@ export function createEventBus<TEvents extends EventMap>(): EventBus<TEvents> {
   return {
     async emit(type, payload) {
       const eventHandlers = handlers.get(type)
-      if (!eventHandlers) return
+      if (!eventHandlers || eventHandlers.size === 0) return
 
-      await Promise.all(Array.from(eventHandlers, (handler) => handler(payload)))
+      const results = await Promise.allSettled(
+        Array.from(eventHandlers, (handler) => Promise.resolve().then(() => handler(payload)))
+      )
+
+      for (const result of results) {
+        if (result.status !== 'rejected') continue
+        if (options?.onError) {
+          options.onError(result.reason, type)
+        } else {
+          console.error(`[EventBus] Handler failed for "${String(type)}":`, result.reason)
+        }
+      }
     },
 
     on(type, handler) {

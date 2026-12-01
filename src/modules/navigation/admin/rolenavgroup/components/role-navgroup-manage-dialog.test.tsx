@@ -9,13 +9,13 @@ const mocks = vi.hoisted(() => ({
   refetch: vi.fn(),
 }))
 
-vi.mock('~/modules/admin/shared/hooks/use-translation', () => ({
+vi.mock('~/shared/hooks/use-translation', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }))
 vi.mock('~/modules/navigation/shared/navgroup/hooks/use-navgroup-api', () => ({
   useNavgroups: mocks.groups,
 }))
-vi.mock('~/modules/rbac/system-roles/hooks/use-role-api', () => ({
+vi.mock('~/shared/hooks/use-role-queries', () => ({
   useRole: mocks.role,
   useAssignRoleNavGroups: () => ({ mutate: mocks.assign, isPending: false }),
 }))

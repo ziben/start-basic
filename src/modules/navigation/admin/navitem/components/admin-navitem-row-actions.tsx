@@ -1,6 +1,6 @@
 import { Eye, EyeOff, Pencil, Trash, MoreHorizontal } from 'lucide-react'
 import { toast } from 'sonner'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { AdminNavItem } from '~/modules/navigation/shared/navitem/data/schema'
 import { useToggleNavItemVisibility } from '~/modules/navigation/shared/navitem/hooks/use-navitem-api'
 import type { RowData } from '~/shared/lib/tanstack-table'

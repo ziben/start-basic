@@ -7,7 +7,7 @@ import { zhCN } from 'date-fns/locale'
 import { Eye, Trash2, MoreHorizontal } from 'lucide-react'
 import { toast } from 'sonner'
 import { AppHeaderMain } from '~/components/layout/app-header-main'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import {
   useAdminSessions,
   useBulkDeleteAdminSessions,

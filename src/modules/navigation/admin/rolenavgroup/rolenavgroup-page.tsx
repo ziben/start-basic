@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { AppHeaderMain } from '~/components/layout/app-header-main'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { RoleNavGroupTable } from './components/role-navgroup-table'
 import { RoleNavGroupDialogs } from './components/role-navgroup-dialogs'
 import { RoleNavGroupPrimaryButtons } from './components/role-navgroup-primary-buttons'

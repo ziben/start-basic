@@ -7,7 +7,7 @@ import {
   toTableNavigate,
   useTableUrlState,
 } from '@/shared/hooks/use-table-url-state'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { type AdminNavgroup } from '~/modules/navigation/shared/navgroup/data/schema'
 import { dataTableFeatures, tableFeatures } from '~/shared/lib/tanstack-table'
 import {

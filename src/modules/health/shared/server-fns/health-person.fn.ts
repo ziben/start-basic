@@ -16,6 +16,8 @@ const CreateHealthPersonSchema = z.object({
 })
 
 async function requireUserId(): Promise<string> {
+  const { assertModuleEnabled } = await import('~/modules/module-flags')
+  assertModuleEnabled('health')
   return (await requireUser()).id
 }
 

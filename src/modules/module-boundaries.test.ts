@@ -3,6 +3,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { AppModule } from '~/core/module-registry'
 import { moduleRegistry } from './index'
+import { collectTableOwners, moduleManifests } from './manifests'
 
 function collectSourceFiles(dir: string): string[] {
   if (!existsSync(dir)) return []
@@ -37,10 +38,8 @@ describe('module boundaries', () => {
         for (const match of source.matchAll(/(?:from|import\s*\()\s*['"]([^'"]+)['"]/g)) {
           const imported = match[1]
           const target = getImportedModuleKey(file, imported)
-          const isCompatibilityImport = COMPATIBILITY_IMPORTS.has(imported)
           if (
             target &&
-            !isCompatibilityImport &&
             target !== module.key &&
             !(modules.get(module.key)?.dependencies ?? []).includes(target as never)
           ) {
@@ -240,50 +239,19 @@ describe('module boundaries', () => {
     expect(navIndex).not.toContain('services/navgroup.service')
     expect(navIndex).not.toContain('services/navitem.service')
   })
+
+  it('keeps client-safe module manifests aligned with registered runtime modules', () => {
+    expect(moduleManifests.map((m) => m.key)).toEqual(moduleRegistry.modules.map((m) => m.key))
+    for (const module of moduleRegistry.modules as readonly AppModule[]) {
+      const manifest = moduleManifests.find((m) => m.key === module.key)
+      expect(manifest).toBeDefined()
+      expect(module.manifest).toBe(manifest)
+      expect(module.dependencies ?? []).toEqual(manifest?.dependencies ?? [])
+    }
+  })
 })
 
-const COMPATIBILITY_IMPORTS = new Set([
-  '~/modules/admin/shared/server-fns/auth',
-  '~/modules/admin/shared/lib/user-hooks',
-  '~/modules/admin/shared/utils/admin-utils',
-  '@/modules/admin/shared/components/admin-data-table',
-  '~/modules/admin/features/system-config/hooks/use-system-config-query',
-  '~/modules/admin/shared/hooks/use-translation',
-  '~/modules/admin/features/rbac/system-roles/hooks/use-role-api',
-  '~/modules/rbac/system-roles/hooks/use-role-api',
-  '~/modules/system-config/hooks/use-system-config-query',
-  '~/modules/events',
-  '../../../../admin/shared/lib/user-hooks',
-  '../../../admin/shared/lib/user-hooks',
-])
-const TABLE_OWNER: Record<string, string> = {
-  user: 'auth',
-  account: 'auth',
-  session: 'auth',
-  member: 'auth',
-  role: 'auth',
-  rolePermission: 'auth',
-  organizationRole: 'auth',
-  organizationRolePermission: 'auth',
-  navGroup: 'navigation',
-  navItem: 'navigation',
-  roleNavGroup: 'navigation',
-  userRoleNavGroup: 'navigation',
-  paymentOrder: 'payment',
-  auditLog: 'audit',
-  systemLog: 'audit',
-  healthReport: 'health',
-  healthPerson: 'health',
-  healthMetricResult: 'health',
-  healthMetricCatalog: 'health',
-  questionBank: 'question-bank',
-  bankQuestion: 'question-bank',
-  questionKnowledgePoint: 'question-bank',
-  questionPaper: 'question-bank',
-  questionPaperSection: 'question-bank',
-  questionPaperItem: 'question-bank',
-  questionImportBatch: 'question-bank',
-}
+const TABLE_OWNER: Record<string, string> = collectTableOwners()
 
 // 历史遗留的直接跨所有权访问，显式记录；重新划分所有权前不得扩大（STA-19）。
 const PRISMA_OWNERSHIP_EXCEPTIONS: Record<string, readonly string[]> = {
@@ -341,18 +309,26 @@ function findTableViolations(source: string, moduleKey: string): string[] {
 }
 
 function getImportedModuleKey(file: string, imported: string): string | null {
+  let key: string | null = null
+
   if (imported.startsWith('~/modules/') || imported.startsWith('@/modules/')) {
-    return imported.split('/')[2] ?? null
+    key = imported.split('/')[2] ?? null
+  } else if (imported.startsWith('.')) {
+    const candidate = resolve(dirname(file), imported)
+    const normalized = candidate.replace(/\\/g, '/')
+    const marker = '/src/modules/'
+    const index = normalized.indexOf(marker)
+    if (index >= 0) {
+      const remainder = normalized.slice(index + marker.length)
+      key = remainder.split('/')[0] ?? null
+    }
   }
 
-  if (!imported.startsWith('.')) return null
+  if (!key) return null
+  const moduleDir = join(process.cwd(), 'src/modules', key)
+  if (!existsSync(moduleDir) || !statSync(moduleDir).isDirectory()) {
+    return null
+  }
 
-  const candidate = resolve(dirname(file), imported)
-  const normalized = candidate.replace(/\\/g, '/')
-  const marker = '/src/modules/'
-  const index = normalized.indexOf(marker)
-  if (index < 0) return null
-
-  const remainder = normalized.slice(index + marker.length)
-  return remainder.split('/')[0] ?? null
+  return key
 }

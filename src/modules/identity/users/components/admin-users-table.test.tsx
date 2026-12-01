@@ -4,7 +4,7 @@ import { AdminUsersTable } from './admin-users-table'
 
 const mocks = vi.hoisted(() => ({ query: vi.fn() }))
 vi.mock('../hooks/use-admin-users-list-query', () => ({ useAdminUsersListQuery: mocks.query }))
-vi.mock('~/modules/admin/shared/hooks/use-translation', () => ({
+vi.mock('~/shared/hooks/use-translation', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }))
 vi.mock('./admin-users-columns', () => ({
@@ -15,7 +15,7 @@ vi.mock('@/shared/hooks/use-table-column-visibility', () => ({
   useTableColumnVisibility: () => ({ columnVisibility: {}, setColumnVisibility: vi.fn() }),
 }))
 vi.mock('@tanstack/react-virtual', () => ({ useVirtualizer: () => ({}) }))
-vi.mock('@/modules/admin/shared/components/admin-data-table', () => ({
+vi.mock('@/components/data-table/admin-data-table', () => ({
   AdminDataTable: ({ table }: any) => (
     <div>
       <output data-testid='selected'>

@@ -1,6 +1,6 @@
 import { QueryState } from '@/shared/components/query-state'
 import { Plus, Shield, Key, Box, Pencil } from 'lucide-react'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'

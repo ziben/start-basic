@@ -11,7 +11,7 @@ import type {
   SerializableNavItem,
   SerializableSidebarData,
 } from '~/components/layout/types'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { sidebarQueryKeys } from '~/shared/lib/query-keys'
 import { getSidebarDataFn } from './api.fn'
 

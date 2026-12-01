@@ -6,7 +6,7 @@
 import { z } from 'zod'
 import { createServerFn } from '@tanstack/react-start'
 import type { Prisma } from '~/generated/prisma/client'
-import { requireAdmin } from '~/modules/admin/shared/server-fns/auth'
+import { requireAdmin } from '~/shared/server-fns/require-admin'
 import { ServiceError } from '~/shared/utils/service-error'
 
 // ============ Schema 定义 ============
@@ -147,16 +147,13 @@ export const createOrganizationRoleFn = createServerFn({ method: 'POST' })
   .validator((data: z.infer<typeof CreateOrgRoleSchema>) => CreateOrgRoleSchema.parse(data))
   .handler(async ({ data }: { data: z.infer<typeof CreateOrgRoleSchema> }) => {
     await requireAdmin('CreateOrganizationRole')
+    const { OrganizationService } = await import('~/modules/organization/organizations/services/organization.service')
     const prisma = (await import('@/shared/lib/db')).default
 
     const { copyTemplatePermissions, ...roleData } = data
 
     // 检查组织是否存在
-    const org = await prisma.organization.findUnique({
-      where: { id: data.organizationId },
-    })
-
-    if (!org) {
+    if (!(await OrganizationService.exists(data.organizationId))) {
       throw new ServiceError('NOT_FOUND', '组织不存在')
     }
 

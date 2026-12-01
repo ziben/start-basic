@@ -1,10 +1,5 @@
 import { createAuthClient } from 'better-auth/client'
-import {
-  adminClient,
-  usernameClient,
-  organizationClient,
-} from 'better-auth/client/plugins'
-import { wechatOAuthClient } from './plugins/wechat-oauth-client'
+import { getBetterAuthClientPlugins } from '~/modules/client-plugins'
 
 /**
  * Better-Auth 客户端配置
@@ -13,18 +8,5 @@ import { wechatOAuthClient } from './plugins/wechat-oauth-client'
  * 权限检查在服务端进行
  */
 export const authClient = createAuthClient({
-  plugins: [
-    usernameClient(),
-    adminClient(),
-    organizationClient({
-      teams: {
-        enabled: false, // 禁用 teams，使用 OrganizationRole
-      },
-      dynamicAccessControl: {
-        enabled: true,
-      },
-    }),
-    wechatOAuthClient(), // 微信 OAuth 登录
-  ],
+  plugins: getBetterAuthClientPlugins(),
 })
-

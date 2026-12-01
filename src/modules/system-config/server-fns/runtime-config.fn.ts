@@ -5,7 +5,7 @@
 import { z } from 'zod'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
-import { requireAdmin } from '~/modules/admin/shared/server-fns/auth'
+import { requireAdmin } from '~/shared/server-fns/require-admin'
 import { auth } from '~/modules/auth/shared/lib/auth'
 
 const CreateRuntimeConfigSchema = z

@@ -1,5 +1,5 @@
 import { type SVGProps } from 'react'
-import { useTranslation } from '@/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { useDirection } from '@/shared/context/direction-provider'
 import { type Collapsible, useLayout } from '@/shared/context/layout-provider'
 import { useTheme } from '@/shared/context/theme-provider'

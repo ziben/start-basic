@@ -1,5 +1,5 @@
 import type { Translation } from '~/modules/admin/features/i18n/translation/types/translation'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { type ColumnDef } from '~/shared/lib/tanstack-table'
 import { DataTableRowActions } from './data-table-row-actions'
 

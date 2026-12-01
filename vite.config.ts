@@ -10,7 +10,7 @@ const SRC_DIR = `${normalizePath(fileURLToPath(new URL('./src', import.meta.url)
 const JSDOM_TS_TESTS = [
   'src/shared/utils/performance.test.ts',
   'src/shared/hooks/use-table-url-state.test.ts',
-  'src/modules/admin/shared/hooks/useTranslation.test.ts',
+  'src/shared/hooks/use-translation.test.ts',
 ]
 
 export default defineConfig(({ command }) => ({

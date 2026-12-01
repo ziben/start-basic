@@ -1,6 +1,6 @@
 import { getErrorMessage } from '@/shared/lib/error-handler'
 import { toast } from 'sonner'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { useDeleteNavgroup } from '~/modules/navigation/shared/navgroup/hooks/use-navgroup-api'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { NavGroupsMutateDrawer } from './navgroups-mutate-drawer'

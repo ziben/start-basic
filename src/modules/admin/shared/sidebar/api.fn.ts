@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { createServerFn, createServerOnlyFn } from '@tanstack/react-start'
 import type { SerializableSidebarData } from '~/components/layout/types'
-import { requireAdmin } from '~/modules/admin/shared/server-fns/auth'
+import { requireAdmin } from '~/shared/server-fns/require-admin'
 import { requireUser } from '~/modules/auth/shared/lib/require-auth'
 import type { SidebarScope } from './sidebar-data-loader'
 

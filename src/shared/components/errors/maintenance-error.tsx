@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button'
-import { useTranslation } from '@/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 
 export function MaintenanceError(): React.ReactElement {
   const { t } = useTranslation()

@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   transaction: vi.fn(),
 }))
 
-vi.mock('~/modules/admin/shared/server-fns/auth', () => ({ requireAdmin: mocks.requireAdmin }))
+vi.mock('~/shared/server-fns/require-admin', () => ({ requireAdmin: mocks.requireAdmin }))
 vi.mock('~/modules/auth/shared/services/role.service', () => ({ getRoleNameById: mocks.getRoleNameById }))
 vi.mock('~/modules/auth/shared/lib/auth', () => ({
   clearAccessControlCache: mocks.clearAccessControlCache,

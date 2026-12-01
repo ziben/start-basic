@@ -24,6 +24,7 @@
     "pm2:save": "pm2 save",
     "pm2:startup": "pm2 startup",
     "routes": "pnpm exec tsx scripts/generate-routes.ts",
+    "module:new": "pnpm exec tsx scripts/new-module.ts",
     "db:merge": "pnpm exec tsx scripts/merge-prisma-schema.ts",
     "db:gen": "pnpm run db:merge && pnpm exec prisma generate",
     "db:migrate": "pnpm run db:merge && pnpm exec prisma migrate dev",

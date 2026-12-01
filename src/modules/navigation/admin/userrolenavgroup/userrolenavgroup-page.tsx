@@ -1,5 +1,5 @@
 import { AppHeaderMain } from '~/components/layout/app-header-main'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
 export default function AdminUserRoleNavGroup() {

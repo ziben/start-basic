@@ -1,7 +1,7 @@
 import type { Role } from '@/generated/prisma/browser'
 import { PermissionGuard } from '@/shared/components/permission-guard'
 import { MoreHorizontal, Shield, Users } from 'lucide-react'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { type ColumnDef } from '~/shared/lib/tanstack-table'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'

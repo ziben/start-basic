@@ -246,10 +246,10 @@ export function wechatOAuth(options: WeChatOAuthOptions) {
       throw ctx.redirect(buildErrorRedirect('unable_to_create_user'))
     }
 
-    // 触发用户创建钩子
+    // 发布用户创建事件
     try {
-      const { fireUserCreatedHooks } = await import('../../../../admin/shared/lib/user-hooks')
-      await fireUserCreatedHooks({
+      const { appEventBus } = await import('~/modules/events')
+      await appEventBus.emit('auth.user.created', {
         userId: created.id,
         email: created.email,
         name: created.name,

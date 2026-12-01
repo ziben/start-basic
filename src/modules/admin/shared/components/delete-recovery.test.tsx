@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   isPending: false,
 }))
 vi.mock('sonner', () => ({ toast: { error: mocks.error, success: mocks.success } }))
-vi.mock('~/modules/admin/shared/hooks/use-translation', () => ({
+vi.mock('~/shared/hooks/use-translation', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }))
 vi.mock('~/modules/navigation/shared/navgroup/hooks/use-navgroup-api', () => ({

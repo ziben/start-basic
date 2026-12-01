@@ -1,9 +1,17 @@
-import { createEventBus, type EventBus } from '~/core/event-bus'
+import { createEventBus, type EventBus, type EventBusOptions } from '~/core/event-bus'
 
-export type AppEvents = {
+/**
+ * 全局领域事件契约。
+ * 模块可通过 `declare module '~/modules/events' { interface AppEvents { ... } }` 扩展。
+ */
+export interface AppEvents {
   'auth.user.created': {
     userId: string
     email: string
+    name?: string
+    username?: string
+    role?: string
+    createdAt?: Date
   }
   'payment.order.paid': {
     orderId: string
@@ -36,8 +44,8 @@ export type AppEvents = {
 
 export type AppEventBus = EventBus<AppEvents>
 
-export function createAppEventBus(): AppEventBus {
-  return createEventBus<AppEvents>()
+export function createAppEventBus(options?: EventBusOptions<AppEvents>): AppEventBus {
+  return createEventBus<AppEvents>(options)
 }
 
 export const appEventBus = createAppEventBus()

@@ -1,6 +1,6 @@
 import * as React from "react"
 import { Check, ChevronsUpDown } from "lucide-react"
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { cn } from "@/shared/lib/utils"
 import { Button } from "@/components/ui/button"
 import {

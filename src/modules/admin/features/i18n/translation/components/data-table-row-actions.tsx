@@ -1,6 +1,6 @@
 import { MoreHorizontal, Trash2, Pen } from 'lucide-react'
 import type { Translation } from '~/modules/admin/features/i18n/translation/types/translation'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import type { RowData } from '~/shared/lib/tanstack-table'
 import { type Row } from '~/shared/lib/tanstack-table'
 import { Button } from '@/components/ui/button'

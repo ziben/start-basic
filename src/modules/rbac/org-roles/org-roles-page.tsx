@@ -1,5 +1,5 @@
 import { Plus, Building2, Users, ShieldCheck, MoreVertical, Edit2, Trash2, Shield, Search } from 'lucide-react'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { dataTableFeatures, tableFeatures } from '~/shared/lib/tanstack-table'
 import { useTable } from '~/shared/lib/tanstack-table'
 import { Badge } from '@/components/ui/badge'

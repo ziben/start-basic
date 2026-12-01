@@ -4,7 +4,7 @@
  */
 import { z } from 'zod'
 import { createServerFn } from '@tanstack/react-start'
-import { requireAdmin } from '~/modules/admin/shared/server-fns/auth'
+import { requireAdmin } from '~/shared/server-fns/require-admin'
 import { auth } from '~/modules/auth/shared/lib/auth'
 
 // ============ Schema 定义 ============

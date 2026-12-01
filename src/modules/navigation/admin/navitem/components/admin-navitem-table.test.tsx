@@ -5,7 +5,7 @@ import type { AdminNavItem } from '~/modules/navigation/shared/navitem/data/sche
 import type { ColumnDef } from '~/shared/lib/tanstack-table'
 import AdminNavItemTable from './admin-navitem-table'
 
-vi.mock('~/modules/admin/shared/hooks/use-translation', () => ({
+vi.mock('~/shared/hooks/use-translation', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }))
 

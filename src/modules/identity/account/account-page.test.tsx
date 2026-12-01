@@ -15,7 +15,7 @@ vi.mock('./server-fns/account.fn', () => ({
   unlinkAdminAccountFn: mocks.unlink,
 }))
 vi.mock('~/modules/auth/shared/lib/auth-client', () => ({ authClient: { getSession: mocks.session } }))
-vi.mock('~/modules/admin/shared/hooks/use-translation', () => ({
+vi.mock('~/shared/hooks/use-translation', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }))
 vi.mock('@tanstack/react-router', () => ({ useSearch: () => ({ userId: 'user-1' }) }))

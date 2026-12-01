@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Trash2, Download } from 'lucide-react'
 import { toast } from 'sonner'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import type { RowData } from '~/shared/lib/tanstack-table'
 import { type Table } from '~/shared/lib/tanstack-table'
 import { Button } from '@/components/ui/button'

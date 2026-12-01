@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { auth } from '~/modules/auth/shared/lib/auth'
 import { getWeChatOpenId } from '~/modules/auth/shared/services/account.service'
+import { assertModuleEnabled } from '~/modules/module-flags'
 import { PrepayRequestSchema } from '~/modules/payment/shared/schemas/prepay'
 import { createPrepayOrder } from '~/modules/payment/shared/services/create-prepay-order.service'
 import { getDb } from '~/shared/lib/db'
@@ -26,6 +27,7 @@ export const Route = createFileRoute('/api/v1/payment/wechat/prepay')({
     handlers: {
       POST: async ({ request }) => {
         try {
+          assertModuleEnabled('payment')
           const session = await auth.api.getSession({ headers: request.headers })
 
           if (!session?.user) {

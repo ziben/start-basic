@@ -5,7 +5,7 @@
 
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
-import { requireAdmin } from '~/modules/admin/shared/server-fns/auth'
+import { requireAdmin } from '~/shared/server-fns/require-admin'
 import { AccountService, type AdminAccountOverview } from '../services/account.service'
 
 const GetAdminAccountSchema = z

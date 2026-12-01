@@ -595,6 +595,10 @@ async function initializeServer() {
 
   await initRuntimeConfig()
 
+  const { moduleRegistry } = await import('./src/modules')
+  await moduleRegistry.initializeAll()
+  log.success('Application modules initialized')
+
   // Load TanStack Start server handler
   let handler: { fetch: (request: Request) => Response | Promise<Response> }
   try {

@@ -4,7 +4,7 @@
  */
 
 import prisma from '@/shared/lib/db'
-import { assertCanManageTargetRole } from '~/modules/admin/shared/utils/admin-utils'
+import { assertCanManageTargetRole } from '~/modules/identity/shared/utils/user-admin-utils'
 import { auth } from '~/modules/auth/shared/lib/auth'
 
 export type AdminAccountOverview = {

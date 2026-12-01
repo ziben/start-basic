@@ -1,7 +1,7 @@
 import { getRouteApi } from '@tanstack/react-router'
 import { toTableNavigate } from '@/shared/hooks/use-table-url-state'
 import { AppHeaderMain } from '~/components/layout/app-header-main'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { PaymentOrdersDialogs } from './payment-orders-dialogs'
 import { PaymentOrdersProvider } from './payment-orders-provider'
 import { PaymentOrdersTable } from './payment-orders-table'

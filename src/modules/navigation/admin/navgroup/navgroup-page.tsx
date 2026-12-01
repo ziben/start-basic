@@ -1,5 +1,5 @@
 import { AppHeaderMain } from '~/components/layout/app-header-main'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { useNavgroups } from '~/modules/navigation/shared/navgroup/hooks/use-navgroup-api'
 import { NavGroupsDialogs } from './components/navgroups-dialogs'
 import { NavGroupsPrimaryButtons } from './components/navgroups-primary-buttons'

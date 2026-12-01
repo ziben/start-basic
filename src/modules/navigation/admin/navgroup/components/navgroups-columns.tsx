@@ -1,4 +1,4 @@
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { type AdminNavgroup } from '~/modules/navigation/shared/navgroup/data/schema'
 import { type ColumnDef } from '~/shared/lib/tanstack-table'
 import { Badge } from '@/components/ui/badge'

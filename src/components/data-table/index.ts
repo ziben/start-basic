@@ -7,3 +7,4 @@ export { DataTableBulkActions } from './bulk-actions'
 export { DataDetailDialog } from './data-detail-dialog'
 
 export { DataTable } from './data-table'
+export { AdminDataTable } from './admin-data-table'

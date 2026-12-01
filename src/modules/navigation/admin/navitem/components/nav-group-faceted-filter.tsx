@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { Check, CirclePlus } from 'lucide-react'
 import { cn } from '@/shared/lib/utils'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { useNavgroups, type NavGroup } from '~/modules/navigation/shared/navgroup/hooks/use-navgroup-api'
 import type { RowData } from '~/shared/lib/tanstack-table'
 import { type Column } from '~/shared/lib/tanstack-table'

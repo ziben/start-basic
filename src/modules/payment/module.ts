@@ -1,4 +1,5 @@
 import { defineModule } from '~/core/module-registry'
+import { paymentManifest } from './manifest'
 import { createPrepayOrder } from './shared/services/create-prepay-order.service'
 import {
   closePaymentOrder,
@@ -7,9 +8,10 @@ import {
 } from './shared/services/payment-order-status.service'
 
 export const paymentModule = defineModule({
-  key: 'payment',
-  version: '1.0.0',
-  dependencies: ['auth'],
+  key: paymentManifest.key,
+  version: paymentManifest.version,
+  dependencies: paymentManifest.dependencies,
+  manifest: paymentManifest,
   exports: {
     services: {
       createPrepayOrder,

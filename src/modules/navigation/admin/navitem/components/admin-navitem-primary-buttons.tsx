@@ -1,6 +1,6 @@
 import React from 'react'
 import { Plus } from 'lucide-react'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { Button } from '@/components/ui/button'
 import { useAdminNavItemContext } from '../context/admin-navitem-context'
 

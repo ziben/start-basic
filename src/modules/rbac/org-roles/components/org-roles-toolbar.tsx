@@ -1,4 +1,4 @@
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { useOrgRolesContext } from "../context/org-roles-context"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"

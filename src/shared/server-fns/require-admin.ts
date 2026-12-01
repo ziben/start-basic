@@ -10,7 +10,7 @@ import {
 } from '~/modules/audit/shared/services/server-log-writer'
 import { auth } from '~/modules/auth/shared/lib/auth'
 import { ServiceError } from '~/shared/utils/service-error'
-import { checkPermission } from '../lib/permission-check'
+import { checkPermission } from '~/modules/admin/shared/lib/permission-check'
 
 /**
  * 不需要记录任何日志的操作列表

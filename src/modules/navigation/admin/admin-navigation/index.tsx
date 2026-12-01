@@ -1,7 +1,7 @@
 import { QueryState } from '@/shared/components/query-state'
 import { toTableNavigate } from '@/shared/hooks/use-table-url-state'
 import { AppHeaderMain } from '~/components/layout/app-header-main'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { useNavgroups } from '~/modules/navigation/shared/navgroup/hooks/use-navgroup-api'
 import { useNavitems } from '~/modules/navigation/shared/navitem/hooks/use-navitem-api'
 import { Route as NavigationRoute } from '~/routes/_authenticated/admin/navigation'

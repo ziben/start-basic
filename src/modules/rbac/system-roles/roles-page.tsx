@@ -1,4 +1,4 @@
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { AppHeaderMain } from '@/components/layout/app-header-main'
 import { RolesProvider } from './context/roles-context'
 import { RolesTable } from './components/roles-table'

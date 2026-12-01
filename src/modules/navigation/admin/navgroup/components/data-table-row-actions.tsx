@@ -1,5 +1,5 @@
 import { Trash2, Pen } from 'lucide-react'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { adminNavgroupSchema } from '~/modules/navigation/shared/navgroup/data/schema'
 import type { RowData } from '~/shared/lib/tanstack-table'
 import { type Row } from '~/shared/lib/tanstack-table'

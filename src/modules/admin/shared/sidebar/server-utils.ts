@@ -2,6 +2,7 @@ import type { ElementType } from 'react'
 import prisma from '@/shared/lib/db'
 import { createAdminSidebarData, createSidebarData } from '~/components/layout/data/sidebar-data'
 import type { SidebarData, NavGroup as NavGroupType, NavItem, NavCollapsible, NavLink } from '~/components/layout/types'
+import { filterNavGroupsByModuleFlags } from '~/modules/module-flags'
 import { mergeRequiredAdminGroups } from './required-groups'
 
 type SidebarScope = 'APP' | 'ADMIN'
@@ -189,6 +190,11 @@ export async function getSidebarData(
         }
       })
 
+    const rawNavGroups =
+      adaptedGroups.length > 0
+        ? mergeRequiredAdminGroups(adaptedGroups, serializedNavGroups, scope)
+        : serializedNavGroups
+
     // 返回结果（前端会根据字符串标识再用 iconResolver 解析回组件）
     return {
       user: user
@@ -199,16 +205,17 @@ export async function getSidebarData(
           }
         : defaultData.user,
       teams: serializedTeams,
-      navGroups:
-        adaptedGroups.length > 0
-          ? mergeRequiredAdminGroups(adaptedGroups, serializedNavGroups, scope)
-          : serializedNavGroups,
+      navGroups: filterNavGroupsByModuleFlags(rawNavGroups),
     }
   } catch (error) {
     console.error('Error fetching sidebar data:', error)
     // 发生错误时返回默认数据
     const t = (key: string): string => key
-    return scope === 'ADMIN' ? createAdminSidebarData(t) : createSidebarData(t)
+    const fallback = scope === 'ADMIN' ? createAdminSidebarData(t) : createSidebarData(t)
+    return {
+      ...fallback,
+      navGroups: filterNavGroupsByModuleFlags(fallback.navGroups),
+    }
   }
 }
 

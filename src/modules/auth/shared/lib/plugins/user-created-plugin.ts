@@ -24,8 +24,8 @@ export function userCreatedPlugin(): BetterAuthPlugin {
                         const user = returnValue.user
 
                         try {
-                            const { fireUserCreatedHooks } = await import('../../../../admin/shared/lib/user-hooks')
-                            await fireUserCreatedHooks({
+                            const { appEventBus } = await import('~/modules/events')
+                            await appEventBus.emit('auth.user.created', {
                                 userId: user.id,
                                 email: user.email,
                                 name: user.name,

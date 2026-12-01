@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { QueryState } from '@/shared/components/query-state'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { AdminNavItem } from '~/modules/navigation/shared/navitem/data/schema'
 import { dataTableFeatures, tableFeatures } from '~/shared/lib/tanstack-table'
 import {

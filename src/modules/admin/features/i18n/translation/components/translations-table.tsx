@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { type NavigateFn, useTableUrlState } from '@/shared/hooks/use-table-url-state'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import type { Translation } from '~/modules/admin/features/i18n/translation/types/translation'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { dataTableFeatures, tableFeatures } from '~/shared/lib/tanstack-table'
 import {
   type VisibilityState,

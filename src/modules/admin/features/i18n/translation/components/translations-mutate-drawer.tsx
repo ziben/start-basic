@@ -8,7 +8,7 @@ import {
   useUpdateTranslation,
 } from '~/modules/admin/features/i18n/translation/hooks/use-translation-api'
 import type { Translation } from '~/modules/admin/features/i18n/translation/types/translation'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import { Button } from '@/components/ui/button'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'

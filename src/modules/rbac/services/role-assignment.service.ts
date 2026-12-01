@@ -1,4 +1,4 @@
-import { requireAdmin } from '~/modules/admin/shared/server-fns/auth'
+import { requireAdmin } from '~/shared/server-fns/require-admin'
 import { clearAccessControlCache, reinitAuth } from '~/modules/auth/shared/lib/auth'
 import { ServiceError } from '~/shared/utils/service-error'
 

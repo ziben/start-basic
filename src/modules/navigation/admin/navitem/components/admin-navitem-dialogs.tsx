@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { IconPicker } from '~/components/icon-picker'
 import { useNavgroups } from '~/modules/navigation/shared/navgroup/hooks/use-navgroup-api'
 import { useCreateNavitem, useUpdateNavitem, useDeleteNavitem, useNavitems } from '~/modules/navigation/shared/navitem/hooks/use-navitem-api'
-import { useTranslation } from '~/modules/admin/shared/hooks/use-translation'
+import { useTranslation } from '~/shared/hooks/use-translation'
 import {
   AlertDialog,
   AlertDialogAction,

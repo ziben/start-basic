@@ -6,6 +6,9 @@ export type RuntimeConfigShape = {
   'log.maxBodyBytes': number
   'auth.trustedOrigins': string[]
   homeRoute_mobile: string
+  'module.payment.enabled': boolean
+  'module.health.enabled': boolean
+  'module.question-bank.enabled': boolean
 }
 
 export type RuntimeConfigKey = keyof RuntimeConfigShape
@@ -39,6 +42,9 @@ export function buildRuntimeConfigDefaults(
     'log.maxBodyBytes': parseNumber(env.LOG_MAX_BODY_BYTES, 8 * 1024),
     'auth.trustedOrigins': parseStringArray(env.BETTER_AUTH_TRUSTED_ORIGINS, []),
     homeRoute_mobile: env.HOME_ROUTE_MOBILE || '/m',
+    'module.payment.enabled': parseBoolean(env.MODULE_PAYMENT_ENABLED, true),
+    'module.health.enabled': parseBoolean(env.MODULE_HEALTH_ENABLED, true),
+    'module.question-bank.enabled': parseBoolean(env.MODULE_QUESTION_BANK_ENABLED, true),
   }
 }
 
@@ -48,7 +54,10 @@ export function normalizeRuntimeConfigValue<K extends RuntimeConfigKey>(
   defaults: RuntimeConfigShape,
 ): RuntimeConfigShape[K] {
   switch (key) {
-    case 'log.requestBody.enabled': {
+    case 'log.requestBody.enabled':
+    case 'module.payment.enabled':
+    case 'module.health.enabled':
+    case 'module.question-bank.enabled': {
       if (typeof raw === 'boolean') return raw as RuntimeConfigShape[K]
       if (typeof raw === 'string') return (raw === 'true') as RuntimeConfigShape[K]
       return defaults[key]
