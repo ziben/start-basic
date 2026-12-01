@@ -96,10 +96,21 @@ export async function handleWeChatPayNotify(
 
             return { code: 'SUCCESS', message: '成功' }
         } else if (['CLOSED', 'REVOKED', 'PAYERROR'].includes(paymentResult.trade_state)) {
-            await prisma.paymentOrder.updateMany({
+            const failed = await prisma.paymentOrder.updateMany({
                 where: { id: order.id, status: 'PENDING' },
                 data: { status: 'FAILED' },
             })
+
+            if (failed.count > 0) {
+                const { appEventBus } = await import('~/modules/events')
+                await appEventBus.emit('payment.order.failed', {
+                    orderId: order.id,
+                    userId: order.userId,
+                    outTradeNo: order.outTradeNo,
+                    reason: paymentResult.trade_state,
+                    failedAt: new Date(),
+                })
+            }
 
             console.log(
                 '[WeChatPay Notify] Order failed:',
@@ -191,6 +202,15 @@ export async function onPaymentSuccess(orderId: string, _result: Partial<Payment
         outTradeNo: order.outTradeNo,
         transactionId: order.transactionId ?? undefined,
         paidAt: order.paidAt ?? undefined,
+    })
+
+    const { appEventBus } = await import('~/modules/events')
+    await appEventBus.emit('payment.order.paid', {
+        orderId,
+        userId: order.userId,
+        outTradeNo: order.outTradeNo,
+        transactionId: order.transactionId ?? undefined,
+        paidAt: order.paidAt ?? new Date(),
     })
 
     console.log('[WeChatPay Biz] onPaymentSuccess: hooks fired', {

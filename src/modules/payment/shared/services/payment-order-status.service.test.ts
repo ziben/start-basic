@@ -169,9 +169,10 @@ describe('payment order status service', () => {
     expect(result).toEqual({ status: 'UNKNOWN', message: 'Payment amount mismatch' })
   })
 
-  it('closes a pending order locally after closing the WeChat order', async () => {
+  it('closes a pending order locally after closing the WeChat order and emits payment.order.closed', async () => {
     const closeOrder = vi.fn().mockResolvedValue(undefined)
     const updateMany = vi.fn().mockResolvedValue({ count: 1 })
+    const emitEvent = vi.fn().mockResolvedValue(undefined)
 
     const result = await closePaymentOrder({
       orderId: 'order_1',
@@ -183,6 +184,7 @@ describe('payment order status service', () => {
         },
       },
       wechatPayClient: { closeOrder },
+      emitEvent,
     })
 
     expect(closeOrder).toHaveBeenCalledWith('trade_1')
@@ -190,10 +192,78 @@ describe('payment order status service', () => {
       where: { id: 'order_1', status: 'PENDING' },
       data: { status: 'CLOSED' },
     })
+    expect(emitEvent).toHaveBeenCalledWith(
+      'payment.order.closed',
+      expect.objectContaining({
+        orderId: 'order_1',
+        userId: 'user_1',
+        outTradeNo: 'trade_1',
+      })
+    )
     expect(result).toEqual({ success: true })
   })
 
-  it('throws when concurrent close fails the pending condition', async () => {
+  it('emits payment.order.failed only when pending order claim succeeds during sync', async () => {
+    const emitEvent = vi.fn().mockResolvedValue(undefined)
+    const updateMany = vi.fn().mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 })
+
+    const res1 = await syncPaymentOrderStatus({
+      orderId: 'order_1',
+      sessionUserId: 'user_1',
+      prisma: {
+        paymentOrder: {
+          findUnique: vi.fn().mockResolvedValue(baseOrder),
+          updateMany,
+        },
+      },
+      wechatPayClient: {
+        queryOrderByOutTradeNo: vi.fn().mockResolvedValue({
+          trade_state: 'PAYERROR',
+          trade_state_desc: '支付失败',
+        }),
+      },
+      onPaymentSuccess: vi.fn(),
+      emitEvent,
+    })
+
+    expect(res1).toEqual({ status: 'FAILED', message: '支付失败' })
+    expect(emitEvent).toHaveBeenCalledOnce()
+    expect(emitEvent).toHaveBeenCalledWith(
+      'payment.order.failed',
+      expect.objectContaining({
+        orderId: 'order_1',
+        userId: 'user_1',
+        outTradeNo: 'trade_1',
+        reason: '支付失败',
+      })
+    )
+
+    emitEvent.mockClear()
+    const res2 = await syncPaymentOrderStatus({
+      orderId: 'order_1',
+      sessionUserId: 'user_1',
+      prisma: {
+        paymentOrder: {
+          findUnique: vi.fn().mockResolvedValue(baseOrder),
+          updateMany,
+        },
+      },
+      wechatPayClient: {
+        queryOrderByOutTradeNo: vi.fn().mockResolvedValue({
+          trade_state: 'CLOSED',
+          trade_state_desc: '已关闭',
+        }),
+      },
+      onPaymentSuccess: vi.fn(),
+      emitEvent,
+    })
+
+    expect(res2).toEqual({ status: 'FAILED', message: '已关闭' })
+    expect(emitEvent).not.toHaveBeenCalled()
+  })
+
+  it('throws and does not emit when concurrent close fails the pending condition', async () => {
+    const emitEvent = vi.fn().mockResolvedValue(undefined)
     await expect(
       closePaymentOrder({
         orderId: 'order_1',
@@ -205,7 +275,9 @@ describe('payment order status service', () => {
           },
         },
         wechatPayClient: { closeOrder: vi.fn().mockResolvedValue(undefined) },
+        emitEvent,
       }),
     ).rejects.toThrow('Only pending orders can be closed')
+    expect(emitEvent).not.toHaveBeenCalled()
   })
 })

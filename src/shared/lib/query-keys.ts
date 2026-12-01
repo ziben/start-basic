@@ -159,6 +159,10 @@ export const sidebarQueryKeys = {
   list: (scope: 'APP' | 'ADMIN') => [...sidebarQueryKeys.all, 'list', scope] as const,
 }
 
+export const moduleFlagsQueryKeys = {
+  all: ['modules', 'flags'] as const,
+}
+
 export const systemConfigQueryKeys = {
   all: ['admin', 'system-config'] as const,
   public: () => [...systemConfigQueryKeys.all, 'public'] as const,

@@ -6,7 +6,7 @@ import {
   updateRuntimeConfigFn,
 } from '../server-fns/runtime-config.fn'
 import type { AdminRuntimeConfig, AdminRuntimeConfigChange, ConfigValueType } from '~/modules/system-config/types/runtime-config'
-import { runtimeConfigQueryKeys } from '~/shared/lib/query-keys'
+import { moduleFlagsQueryKeys, runtimeConfigQueryKeys, sidebarQueryKeys } from '~/shared/lib/query-keys'
 
 export function useRuntimeConfigs(): UseQueryResult<AdminRuntimeConfig[], Error> {
   return useQuery<AdminRuntimeConfig[]>({
@@ -53,6 +53,8 @@ export function useUpdateRuntimeConfig(): UseMutationResult<AdminRuntimeConfig, 
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: runtimeConfigQueryKeys.all })
+      void qc.invalidateQueries({ queryKey: moduleFlagsQueryKeys.all })
+      void qc.invalidateQueries({ queryKey: sidebarQueryKeys.all })
     },
   })
 }
@@ -66,6 +68,8 @@ export function useRefreshRuntimeConfig(): UseMutationResult<{ success: true; re
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: runtimeConfigQueryKeys.all })
+      void qc.invalidateQueries({ queryKey: moduleFlagsQueryKeys.all })
+      void qc.invalidateQueries({ queryKey: sidebarQueryKeys.all })
     },
   })
 }

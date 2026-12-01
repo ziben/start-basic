@@ -1,7 +1,10 @@
 import { defineModule } from '~/core/module-registry'
 import { auditManifest } from './manifest'
+import { registerAuditEventListeners } from './shared/services/audit-event-listeners'
 import { LogService } from './shared/services/log.service'
 import { writeAuditLog, writeSystemLog } from './shared/services/server-log-writer'
+
+let listenersRegistered = false
 
 export const auditModule = defineModule({
   key: auditManifest.key,
@@ -14,6 +17,11 @@ export const auditModule = defineModule({
       writeAuditLog,
       writeSystemLog,
     },
+  },
+  setup() {
+    if (listenersRegistered) return
+    listenersRegistered = true
+    registerAuditEventListeners()
   },
 })
 

@@ -1,3 +1,4 @@
+import type { AppEvents } from '~/modules/events'
 import { ServiceError } from '~/shared/utils/service-error'
 import type { PaymentResult } from '../lib/wechat-pay'
 
@@ -105,12 +106,29 @@ export async function queryPaymentOrderStatus(options: {
   return stripUserId(assertOwnedOrder(order, options.sessionUserId))
 }
 
+export type PaymentEventEmitter = <K extends keyof AppEvents>(event: K, payload: AppEvents[K]) => Promise<void>
+
+async function emitAppEvent<K extends keyof AppEvents>(
+  emitEvent: PaymentEventEmitter | undefined,
+  event: K,
+  payload: AppEvents[K]
+): Promise<void> {
+  if (emitEvent) {
+    await emitEvent(event, payload)
+    return
+  }
+
+  const { appEventBus } = await import('~/modules/events')
+  await appEventBus.emit(event, payload)
+}
+
 export async function syncPaymentOrderStatus(options: {
   orderId: string
   sessionUserId: string | null
   prisma: MutatePaymentOrderPrisma
   wechatPayClient: WeChatStatusGateway
   onPaymentSuccess: (orderId: string, result: Partial<PaymentResult>) => Promise<void>
+  emitEvent?: PaymentEventEmitter
 }): Promise<SyncPaymentOrderStatusResult> {
   assertSession(options.sessionUserId)
   const order = await findOwnedOrder(options.prisma, options.orderId, options.sessionUserId)
@@ -151,10 +169,19 @@ export async function syncPaymentOrderStatus(options: {
     }
 
     if (['CLOSED', 'REVOKED', 'PAYERROR'].includes(result.trade_state ?? '')) {
-      await options.prisma.paymentOrder.updateMany({
+      const failed = await options.prisma.paymentOrder.updateMany({
         where: { id: order.id, status: 'PENDING' },
         data: { status: 'FAILED' },
       })
+      if (failed.count > 0) {
+        await emitAppEvent(options.emitEvent, 'payment.order.failed', {
+          orderId: order.id,
+          userId: order.userId,
+          outTradeNo: order.outTradeNo,
+          reason: result.trade_state_desc || result.trade_state,
+          failedAt: new Date(),
+        })
+      }
       return { status: 'FAILED', message: result.trade_state_desc }
     }
 
@@ -170,6 +197,7 @@ export async function closePaymentOrder(options: {
   sessionUserId: string | null
   prisma: MutatePaymentOrderPrisma
   wechatPayClient: WeChatCloseGateway
+  emitEvent?: PaymentEventEmitter
 }): Promise<ClosePaymentOrderResult> {
   assertSession(options.sessionUserId)
   const order = await findOwnedOrder(options.prisma, options.orderId, options.sessionUserId)
@@ -187,6 +215,12 @@ export async function closePaymentOrder(options: {
     if (closed.count === 0) {
       throw new Error('Only pending orders can be closed')
     }
+    await emitAppEvent(options.emitEvent, 'payment.order.closed', {
+      orderId: order.id,
+      userId: order.userId,
+      outTradeNo: order.outTradeNo,
+      closedAt: new Date(),
+    })
     return { success: true }
   } catch (error) {
     if (error instanceof Error && error.message === 'Only pending orders can be closed') {

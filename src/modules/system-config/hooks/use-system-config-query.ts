@@ -13,7 +13,7 @@ import {
   refreshRuntimeConfigFn,
   updateRuntimeConfigFn,
 } from '~/modules/system-config/server-fns/runtime-config.fn'
-import { runtimeConfigQueryKeys } from '~/shared/lib/query-keys'
+import { moduleFlagsQueryKeys, runtimeConfigQueryKeys, sidebarQueryKeys } from '~/shared/lib/query-keys'
 import type { SystemConfig, SystemConfigChange, ConfigValueType } from '../data/schema'
 import {
   useSystemConfigsOptimisticUpdate,
@@ -57,6 +57,8 @@ export function useCreateSystemConfig(): UseMutationResult<SystemConfig, Error, 
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: runtimeConfigQueryKeys.all })
+      void qc.invalidateQueries({ queryKey: moduleFlagsQueryKeys.all })
+      void qc.invalidateQueries({ queryKey: sidebarQueryKeys.all })
     },
   })
 }
@@ -91,34 +93,52 @@ export type UpdateSystemConfigPayload = {
 }
 
 export function useUpdateSystemConfig() {
+  const qc = useQueryClient()
   const { getOptimisticMutationOptions } = useSystemConfigsOptimisticUpdate()
+  const optimisticOptions = getOptimisticMutationOptions<UpdateSystemConfigPayload>({
+    queryKey: runtimeConfigQueryKeys.all,
+    updateFn: (configs, payload) => createSystemConfigUpdateFn(configs, payload),
+  })
 
   return useMutation({
     mutationFn: async (payload: UpdateSystemConfigPayload) => {
       const result = await updateRuntimeConfigFn({ data: payload })
       return result as SystemConfig
     },
-    ...getOptimisticMutationOptions({
-      queryKey: runtimeConfigQueryKeys.all,
-      updateFn: (configs, payload) => createSystemConfigUpdateFn(configs, payload),
-    }),
+    ...optimisticOptions,
+    onSettled: async () => {
+      await optimisticOptions.onSettled()
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: moduleFlagsQueryKeys.all }),
+        qc.invalidateQueries({ queryKey: sidebarQueryKeys.all }),
+      ])
+    },
   })
 }
 
 // ─── Delete ───────────────────────────────────────────────────────────────────
 
 export function useDeleteSystemConfig() {
+  const qc = useQueryClient()
   const { getOptimisticMutationOptions } = useSystemConfigsOptimisticUpdate()
+  const optimisticOptions = getOptimisticMutationOptions<{ id: string }>({
+    queryKey: runtimeConfigQueryKeys.all,
+    updateFn: (configs, payload) => createSystemConfigDeleteFn(configs, payload.id),
+  })
 
   return useMutation({
     mutationFn: async (payload: { id: string }) => {
       const result = await deleteRuntimeConfigFn({ data: payload })
       return result as { success: true }
     },
-    ...getOptimisticMutationOptions({
-      queryKey: runtimeConfigQueryKeys.all,
-      updateFn: (configs, payload) => createSystemConfigDeleteFn(configs, payload.id),
-    }),
+    ...optimisticOptions,
+    onSettled: async () => {
+      await optimisticOptions.onSettled()
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: moduleFlagsQueryKeys.all }),
+        qc.invalidateQueries({ queryKey: sidebarQueryKeys.all }),
+      ])
+    },
   })
 }
 
@@ -133,6 +153,8 @@ export function useRefreshSystemConfig(): UseMutationResult<{ success: true; ref
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: runtimeConfigQueryKeys.all })
+      void qc.invalidateQueries({ queryKey: moduleFlagsQueryKeys.all })
+      void qc.invalidateQueries({ queryKey: sidebarQueryKeys.all })
     },
   })
 }
