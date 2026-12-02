@@ -15,6 +15,23 @@ const CreateHealthPersonSchema = z.object({
   note: z.string().trim().max(500).optional(),
 })
 
+const UpdateHealthPersonSchema = z.object({
+  personId: z.string().trim().min(1),
+  name: z.string().trim().min(1, '健康档案人员姓名不能为空').max(50).optional(),
+  gender: z.string().trim().max(20).nullable().optional(),
+  birthDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, '出生日期格式不正确')
+    .nullable()
+    .optional(),
+  relationLabel: z.string().trim().max(30).nullable().optional(),
+  note: z.string().trim().max(500).nullable().optional(),
+})
+
+const DeleteHealthPersonSchema = z.object({
+  personId: z.string().trim().min(1),
+})
+
 async function requireUserId(): Promise<string> {
   const { assertModuleEnabled } = await import('~/modules/module-flags')
   assertModuleEnabled('health')
@@ -35,4 +52,21 @@ export const createHealthPersonFn = createServerFn({ method: 'POST' })
     const userId = await requireUserId()
     const { HealthPersonService } = await import('../services/health-person.service')
     return HealthPersonService.createForUser(userId, data)
+  })
+
+export const updateHealthPersonFn = createServerFn({ method: 'POST' })
+  .validator((data: z.infer<typeof UpdateHealthPersonSchema>) => UpdateHealthPersonSchema.parse(data))
+  .handler(async ({ data }) => {
+    const userId = await requireUserId()
+    const { HealthPersonService } = await import('../services/health-person.service')
+    const { personId, ...patch } = data
+    return HealthPersonService.updateForUser(userId, personId, patch)
+  })
+
+export const deleteHealthPersonFn = createServerFn({ method: 'POST' })
+  .validator((data: z.infer<typeof DeleteHealthPersonSchema>) => DeleteHealthPersonSchema.parse(data))
+  .handler(async ({ data }) => {
+    const userId = await requireUserId()
+    const { HealthPersonService } = await import('../services/health-person.service')
+    return HealthPersonService.deleteForUser(userId, data.personId)
   })

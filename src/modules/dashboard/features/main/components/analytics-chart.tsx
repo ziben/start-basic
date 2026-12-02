@@ -1,52 +1,30 @@
-import { Area, AreaChart, ResponsiveContainer, XAxis, YAxis } from 'recharts'
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import type { MonthlyActivityPoint } from '~/shared/services/dashboard.service'
 
-const data = [
-  {
-    name: 'Mon',
-    clicks: Math.floor(Math.random() * 900) + 100,
-    uniques: Math.floor(Math.random() * 700) + 80,
-  },
-  {
-    name: 'Tue',
-    clicks: Math.floor(Math.random() * 900) + 100,
-    uniques: Math.floor(Math.random() * 700) + 80,
-  },
-  {
-    name: 'Wed',
-    clicks: Math.floor(Math.random() * 900) + 100,
-    uniques: Math.floor(Math.random() * 700) + 80,
-  },
-  {
-    name: 'Thu',
-    clicks: Math.floor(Math.random() * 900) + 100,
-    uniques: Math.floor(Math.random() * 700) + 80,
-  },
-  {
-    name: 'Fri',
-    clicks: Math.floor(Math.random() * 900) + 100,
-    uniques: Math.floor(Math.random() * 700) + 80,
-  },
-  {
-    name: 'Sat',
-    clicks: Math.floor(Math.random() * 900) + 100,
-    uniques: Math.floor(Math.random() * 700) + 80,
-  },
-  {
-    name: 'Sun',
-    clicks: Math.floor(Math.random() * 900) + 100,
-    uniques: Math.floor(Math.random() * 700) + 80,
-  },
-]
-
-export function AnalyticsChart() {
+export function AnalyticsChart({ data }: { data: readonly MonthlyActivityPoint[] }) {
   return (
     <ResponsiveContainer width='100%' height={300}>
-      <AreaChart data={data}>
-        <XAxis dataKey='name' stroke='#888888' fontSize={12} tickLine={false} axisLine={false} />
-        <YAxis stroke='#888888' fontSize={12} tickLine={false} axisLine={false} />
+      <AreaChart data={[...data]}>
+        <CartesianGrid strokeDasharray='3 3' vertical={false} stroke='var(--border)' opacity={0.5} />
+        <XAxis dataKey='label' stroke='#888888' fontSize={12} tickLine={false} axisLine={false} />
+        <YAxis allowDecimals={false} stroke='#888888' fontSize={12} tickLine={false} axisLine={false} />
+        <Tooltip
+          content={({ active, payload }) => {
+            if (!active || !payload?.length) return null
+            const point = payload[0]?.payload as MonthlyActivityPoint | undefined
+            if (!point) return null
+            return (
+              <div className='rounded-lg border bg-background/95 p-2.5 text-xs shadow-md'>
+                <div className='font-medium'>{point.monthKey}</div>
+                <div className='mt-1 text-muted-foreground'>体检报告：{point.healthReports}</div>
+                <div className='text-muted-foreground'>题库与组卷：{point.questionActivity}</div>
+              </div>
+            )
+          }}
+        />
         <Area
           type='monotone'
-          dataKey='clicks'
+          dataKey='healthReports'
           stroke='currentColor'
           className='text-primary'
           fill='currentColor'
@@ -54,7 +32,7 @@ export function AnalyticsChart() {
         />
         <Area
           type='monotone'
-          dataKey='uniques'
+          dataKey='questionActivity'
           stroke='currentColor'
           className='text-muted-foreground'
           fill='currentColor'
@@ -64,4 +42,3 @@ export function AnalyticsChart() {
     </ResponsiveContainer>
   )
 }
-

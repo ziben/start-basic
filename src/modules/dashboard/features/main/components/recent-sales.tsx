@@ -1,76 +1,46 @@
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Link } from '@tanstack/react-router'
+import { Badge } from '@/components/ui/badge'
+import type { MainDashboardRecentReport } from '~/shared/services/dashboard.service'
 
-export function RecentSales() {
+export function RecentReportsList({ reports }: { reports: readonly MainDashboardRecentReport[] }) {
+  if (reports.length === 0) {
+    return (
+      <div className='flex h-[240px] flex-col items-center justify-center gap-2 text-center text-sm text-muted-foreground'>
+        <span>暂无体检报告记录</span>
+        <Link to='/health/reports/new' className='text-primary underline-offset-4 hover:underline'>
+          录入第一份报告
+        </Link>
+      </div>
+    )
+  }
+
   return (
-    <div className='space-y-8'>
-      <div className='flex items-center gap-4'>
-        <Avatar className='h-9 w-9'>
-          <AvatarImage src='/avatars/01.png' alt='Avatar' />
-          <AvatarFallback>OM</AvatarFallback>
-        </Avatar>
-        <div className='flex flex-1 flex-wrap items-center justify-between'>
-          <div className='space-y-1'>
-            <p className='text-sm leading-none font-medium'>Olivia Martin</p>
-            <p className='text-sm text-muted-foreground'>olivia.martin@email.com</p>
+    <div className='space-y-4'>
+      {reports.map((report) => {
+        const displayDate = report.examDate ?? report.createdAt
+        return (
+          <div key={report.id} className='flex items-center justify-between gap-3'>
+            <div className='min-w-0 space-y-1'>
+              <Link
+                to='/health/reports/$reportId'
+                params={{ reportId: report.id }}
+                className='block truncate text-sm leading-none font-medium hover:underline'
+              >
+                {report.title}
+              </Link>
+              <p className='truncate text-xs text-muted-foreground'>
+                {report.personName ?? '未分配人员'} · {new Date(displayDate).toLocaleDateString('zh-CN')} ·{' '}
+                {report.metricCount} 项指标
+              </p>
+            </div>
+            <Badge variant={report.abnormalCount > 0 ? 'destructive' : 'outline'} className='shrink-0'>
+              {report.abnormalCount > 0 ? `${report.abnormalCount} 项异常` : '全部正常'}
+            </Badge>
           </div>
-          <div className='font-medium'>+$1,999.00</div>
-        </div>
-      </div>
-      <div className='flex items-center gap-4'>
-        <Avatar className='flex h-9 w-9 items-center justify-center space-y-0 border'>
-          <AvatarImage src='/avatars/02.png' alt='Avatar' />
-          <AvatarFallback>JL</AvatarFallback>
-        </Avatar>
-        <div className='flex flex-1 flex-wrap items-center justify-between'>
-          <div className='space-y-1'>
-            <p className='text-sm leading-none font-medium'>Jackson Lee</p>
-            <p className='text-sm text-muted-foreground'>jackson.lee@email.com</p>
-          </div>
-          <div className='font-medium'>+$39.00</div>
-        </div>
-      </div>
-      <div className='flex items-center gap-4'>
-        <Avatar className='h-9 w-9'>
-          <AvatarImage src='/avatars/03.png' alt='Avatar' />
-          <AvatarFallback>IN</AvatarFallback>
-        </Avatar>
-        <div className='flex flex-1 flex-wrap items-center justify-between'>
-          <div className='space-y-1'>
-            <p className='text-sm leading-none font-medium'>Isabella Nguyen</p>
-            <p className='text-sm text-muted-foreground'>isabella.nguyen@email.com</p>
-          </div>
-          <div className='font-medium'>+$299.00</div>
-        </div>
-      </div>
-
-      <div className='flex items-center gap-4'>
-        <Avatar className='h-9 w-9'>
-          <AvatarImage src='/avatars/04.png' alt='Avatar' />
-          <AvatarFallback>WK</AvatarFallback>
-        </Avatar>
-        <div className='flex flex-1 flex-wrap items-center justify-between'>
-          <div className='space-y-1'>
-            <p className='text-sm leading-none font-medium'>William Kim</p>
-            <p className='text-sm text-muted-foreground'>will@email.com</p>
-          </div>
-          <div className='font-medium'>+$99.00</div>
-        </div>
-      </div>
-
-      <div className='flex items-center gap-4'>
-        <Avatar className='h-9 w-9'>
-          <AvatarImage src='/avatars/05.png' alt='Avatar' />
-          <AvatarFallback>SD</AvatarFallback>
-        </Avatar>
-        <div className='flex flex-1 flex-wrap items-center justify-between'>
-          <div className='space-y-1'>
-            <p className='text-sm leading-none font-medium'>Sofia Davis</p>
-            <p className='text-sm text-muted-foreground'>sofia.davis@email.com</p>
-          </div>
-          <div className='font-medium'>+$39.00</div>
-        </div>
-      </div>
+        )
+      })}
     </div>
   )
 }
 
+export { RecentReportsList as RecentSales }

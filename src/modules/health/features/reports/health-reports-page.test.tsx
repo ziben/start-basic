@@ -38,6 +38,7 @@ vi.mock('../../shared/hooks/use-health-reports', () => ({
       isLoading: false,
     }
   },
+  useDeleteHealthReport: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 
 beforeEach(() => {

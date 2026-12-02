@@ -1,6 +1,6 @@
-import { FormEvent, useState, type ReactElement } from 'react'
+import { FormEvent, useRef, useState, type ChangeEvent, type ReactElement } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { ClipboardList, Loader2 } from 'lucide-react'
+import { ClipboardList, Loader2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { AppHeaderMain } from '~/components/layout/app-header-main'
 import { Button } from '~/components/ui/button'
@@ -9,18 +9,46 @@ import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { Textarea } from '~/components/ui/textarea'
 import { useCreateHealthPerson, useHealthPersonsQuery } from '../../shared/hooks/use-health-persons'
-import { useCreateHealthReport, usePreviewHealthReport } from '../../shared/hooks/use-health-reports'
+import {
+  useCreateHealthReport,
+  useExtractHealthFileText,
+  usePreviewHealthReport,
+} from '../../shared/hooks/use-health-reports'
 import type { HealthReportPreview } from '../../shared/services/health-report.service'
 
 const sampleText = `白细胞 6.21 10^9/L 3.5-9.5 正常
 谷丙转氨酶 58 U/L 0-40 偏高
 血红蛋白 118 g/L 130-175 偏低`
 
+const MAX_BINARY_FILE_BYTES = 5 * 1024 * 1024
+const TEXT_FILE_EXTS = new Set(['txt', 'csv', 'tsv', 'md'])
+
+function fileExtension(fileName: string): string {
+  const parts = fileName.toLowerCase().split('.')
+  return parts.length > 1 ? (parts[parts.length - 1] ?? '') : ''
+}
+
+function stripExtension(fileName: string): string {
+  return fileName.replace(/\.[^.]+$/, '').trim()
+}
+
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer)
+  let binary = ''
+  const chunkSize = 0x8000
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize))
+  }
+  return btoa(binary)
+}
+
 export function NewHealthReportPage(): ReactElement {
   const navigate = useNavigate()
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
   const createReport = useCreateHealthReport()
   const createPerson = useCreateHealthPerson()
   const previewReport = usePreviewHealthReport()
+  const extractFileText = useExtractHealthFileText()
   const { data: persons = [] } = useHealthPersonsQuery()
   const [title, setTitle] = useState('年度体检报告')
   const [personId, setPersonId] = useState('')
@@ -39,6 +67,50 @@ export function NewHealthReportPage(): ReactElement {
     (preview.skippedLines.length > 0 && !acknowledgedSkipped) ||
     createReport.isPending ||
     createPerson.isPending
+
+  async function handleFileSelect(event: ChangeEvent<HTMLInputElement>): Promise<void> {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    const ext = fileExtension(file.name)
+    const isTextFile = TEXT_FILE_EXTS.has(ext) || file.type.startsWith('text/')
+
+    setSourceFileName(file.name)
+    if (title === '年度体检报告') {
+      const candidate = stripExtension(file.name)
+      if (candidate) setTitle(candidate)
+    }
+
+    try {
+      if (isTextFile) {
+        const text = await file.text()
+        if (!text.trim()) {
+          toast.error('上传的文本文件为空')
+          return
+        }
+        setOcrText(text.slice(0, 20_000))
+        toast.success(`已读取 ${file.name}，请点击「解析预览」校验指标`)
+        return
+      }
+
+      if (file.size > MAX_BINARY_FILE_BYTES) {
+        toast.error('图片或 PDF 文件不能超过 5 MB')
+        return
+      }
+
+      const fileBase64 = arrayBufferToBase64(await file.arrayBuffer())
+      const extracted = await extractFileText.mutateAsync({
+        fileName: file.name,
+        mimeType: file.type || undefined,
+        fileBase64,
+      })
+      setOcrText(extracted.text.slice(0, 20_000))
+      toast.success(`已完成 ${file.name} 文本提取，请点击「解析预览」校验指标`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '读取或识别文件失败')
+    }
+  }
 
   async function handlePreview(): Promise<void> {
     if (!ocrText.trim()) {
@@ -93,7 +165,7 @@ export function NewHealthReportPage(): ReactElement {
     <AppHeaderMain fixed>
       <div className='mb-4'>
         <h2 className='text-2xl font-bold tracking-tight'>新建体检识别</h2>
-        <p className='text-muted-foreground'>第一版使用手动粘贴 OCR 文本，后续可替换真实 OCR 服务</p>
+        <p className='text-muted-foreground'>支持手动粘贴、TXT/CSV/TSV 报告导入或接入外部 OCR 识别</p>
       </div>
 
       <Card className='max-w-4xl'>
@@ -102,7 +174,7 @@ export function NewHealthReportPage(): ReactElement {
             <ClipboardList className='mr-2 h-4 w-4' />
             报告信息
           </CardTitle>
-          <CardDescription>粘贴体检报告识别文本后，系统会解析指标并写入明细表</CardDescription>
+          <CardDescription>导入文件或粘贴体检文本后，先解析预览并确认指标再入库</CardDescription>
         </CardHeader>
         <CardContent>
           <form className='space-y-4' onSubmit={handleSubmit}>
@@ -146,15 +218,46 @@ export function NewHealthReportPage(): ReactElement {
                 />
               </div>
             </div>
-            <div className='space-y-2'>
-              <Label htmlFor='sourceFileName'>来源文件名</Label>
-              <Input
-                id='sourceFileName'
-                value={sourceFileName}
-                onChange={(event) => setSourceFileName(event.target.value)}
-                placeholder='例如 2026体检报告.pdf'
-              />
+
+            <div className='grid gap-4 sm:grid-cols-2'>
+              <div className='space-y-2'>
+                <Label htmlFor='sourceFileName'>来源文件名</Label>
+                <Input
+                  id='sourceFileName'
+                  value={sourceFileName}
+                  onChange={(event) => setSourceFileName(event.target.value)}
+                  placeholder='例如 2026体检报告.csv'
+                />
+              </div>
+              <div className='space-y-2'>
+                <Label htmlFor='healthReportFile'>上传报告文件</Label>
+                <div className='flex items-center gap-2'>
+                  <input
+                    ref={fileInputRef}
+                    id='healthReportFile'
+                    type='file'
+                    accept='.txt,.csv,.tsv,.md,.png,.jpg,.jpeg,.webp,.pdf'
+                    onChange={(event) => void handleFileSelect(event)}
+                    className='sr-only'
+                  />
+                  <Button
+                    type='button'
+                    variant='outline'
+                    disabled={extractFileText.isPending}
+                    onClick={() => fileInputRef.current?.click()}
+                    className='w-full justify-start'
+                  >
+                    {extractFileText.isPending ? (
+                      <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                    ) : (
+                      <Upload className='mr-2 h-4 w-4' />
+                    )}
+                    {extractFileText.isPending ? '正在识别文件...' : '选择 TXT / CSV / 图片 / PDF'}
+                  </Button>
+                </div>
+              </div>
             </div>
+
             <div className='space-y-2'>
               <div className='flex items-center justify-between'>
                 <Label htmlFor='ocrText'>OCR 文本</Label>
@@ -166,7 +269,7 @@ export function NewHealthReportPage(): ReactElement {
                 id='ocrText'
                 value={ocrText}
                 onChange={(event) => setOcrText(event.target.value)}
-                placeholder='每行一个指标，例如：白细胞 6.21 10^9/L 3.5-9.5 正常'
+                placeholder='每行一个指标，支持空格或逗号分隔，例如：白细胞,6.21,10^9/L,3.5-9.5,正常'
                 className='min-h-60 font-mono text-sm'
                 required
               />
@@ -178,7 +281,7 @@ export function NewHealthReportPage(): ReactElement {
               <Button
                 type='button'
                 variant='outline'
-                disabled={previewReport.isPending}
+                disabled={previewReport.isPending || extractFileText.isPending}
                 onClick={() => void handlePreview()}
               >
                 {previewReport.isPending && <Loader2 className='mr-2 h-4 w-4 animate-spin' />}

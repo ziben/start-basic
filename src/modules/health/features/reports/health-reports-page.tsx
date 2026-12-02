@@ -1,26 +1,45 @@
 import { useDeferredValue, useState, type ReactElement } from 'react'
 import { Link } from '@tanstack/react-router'
-import { AlertCircle, FileText, Loader2, Plus, Search } from 'lucide-react'
+import { AlertCircle, FileText, Loader2, Plus, Search, Trash2 } from 'lucide-react'
+import { toast } from 'sonner'
+import { ConfirmDialog } from '~/components/confirm-dialog'
 import { AppHeaderMain } from '~/components/layout/app-header-main'
 import { Alert, AlertDescription, AlertTitle } from '~/components/ui/alert'
-import { Badge } from '~/components/ui/badge'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table'
 import { useHealthPersonsQuery } from '../../shared/hooks/use-health-persons'
-import { useHealthReportsQuery, type HealthReportFilters } from '../../shared/hooks/use-health-reports'
+import {
+  useDeleteHealthReport,
+  useHealthReportsQuery,
+  type HealthReportFilters,
+} from '../../shared/hooks/use-health-reports'
 
 export function HealthReportsPage(): ReactElement {
   const [filters, setFilters] = useState<HealthReportFilters>({ page: 1, pageSize: 10, filter: '' })
+  const [deletingReport, setDeletingReport] = useState<{ id: string; title: string } | null>(null)
   const deferredFilters = useDeferredValue(filters)
   const { data, error, isFetching, isLoading } = useHealthReportsQuery(deferredFilters)
   const { data: persons = [], error: personsError } = useHealthPersonsQuery()
+  const deleteReport = useDeleteHealthReport()
   const reports = data?.items ?? []
   const page = filters.page ?? 1
   const pageCount = data?.pageCount ?? 0
   const isUpdating = isFetching || filters !== deferredFilters
+
+  async function handleConfirmDelete(): Promise<void> {
+    if (!deletingReport) return
+    try {
+      await deleteReport.mutateAsync(deletingReport.id)
+      setDeletingReport(null)
+      toast.success('体检报告已删除')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '删除体检报告失败')
+    }
+  }
 
   return (
     <AppHeaderMain fixed>
@@ -34,7 +53,7 @@ export function HealthReportsPage(): ReactElement {
             <Link to='/health/persons'>人员档案</Link>
           </Button>
           <Button asChild variant='outline'>
-            <Link to='/health/compare'>跨期比较</Link>
+            <Link to='/health/compare'>跨期与趋势</Link>
           </Button>
           <Button asChild>
             <Link to='/health/reports/new'>
@@ -108,7 +127,7 @@ export function HealthReportsPage(): ReactElement {
                 <TableHead>人员</TableHead>
                 <TableHead>标题</TableHead>
                 <TableHead>体检日期</TableHead>
-                <TableHead>指标数</TableHead>
+                <TableHead>指标 / 异常</TableHead>
                 <TableHead>状态</TableHead>
                 <TableHead className='text-right'>操作</TableHead>
               </TableRow>
@@ -126,16 +145,37 @@ export function HealthReportsPage(): ReactElement {
                   <TableCell>{report.person?.name ?? '未分配'}</TableCell>
                   <TableCell className='font-medium'>{report.title}</TableCell>
                   <TableCell>{formatDate(report.examDate)}</TableCell>
-                  <TableCell>{report.metricCount}</TableCell>
+                  <TableCell>
+                    <div className='flex items-center gap-2'>
+                      <span>{report.metricCount} 项</span>
+                      {report.abnormalCount > 0 ? (
+                        <Badge variant='destructive'>{report.abnormalCount} 项异常</Badge>
+                      ) : (
+                        <Badge variant='outline'>正常</Badge>
+                      )}
+                    </div>
+                  </TableCell>
                   <TableCell>
                     <Badge variant='secondary'>{formatStatus(report.status)}</Badge>
                   </TableCell>
                   <TableCell className='text-right'>
-                    <Button asChild variant='ghost' size='sm'>
-                      <Link to='/health/reports/$reportId' params={{ reportId: report.id }}>
-                        查看
-                      </Link>
-                    </Button>
+                    <div className='inline-flex items-center gap-1'>
+                      <Button asChild variant='ghost' size='sm'>
+                        <Link to='/health/reports/$reportId' params={{ reportId: report.id }}>
+                          查看
+                        </Link>
+                      </Button>
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='sm'
+                        aria-label={`删除 ${report.title}`}
+                        className='text-destructive hover:text-destructive'
+                        onClick={() => setDeletingReport({ id: report.id, title: report.title })}
+                      >
+                        <Trash2 className='h-4 w-4' />
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -192,6 +232,18 @@ export function HealthReportsPage(): ReactElement {
           </div>
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={deletingReport !== null}
+        onOpenChange={(open) => !open && setDeletingReport(null)}
+        title='删除体检报告'
+        desc={`确认删除「${deletingReport?.title ?? ''}」吗？该报告下的全部指标明细将一并移除且不可恢复。`}
+        cancelBtnText='取消'
+        confirmText='确认删除'
+        destructive
+        isLoading={deleteReport.isPending}
+        handleConfirm={() => void handleConfirmDelete()}
+      />
     </AppHeaderMain>
   )
 }

@@ -38,6 +38,7 @@ vi.mock('../../shared/hooks/use-health-reports', () => ({
     mocks.comparisonQuery(leftReportId, rightReportId)
     return {}
   },
+  useHealthMetricTrendQuery: () => ({ data: undefined, error: null, isLoading: false }),
 }))
 
 afterEach(cleanup)

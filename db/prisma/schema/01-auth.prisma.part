@@ -37,10 +37,29 @@ model User {
   questionBanks QuestionBank[] @relation("QuestionBankOwner")
   questionPapers QuestionPaper[] @relation("QuestionPaperOwner")
   questionImports QuestionImportBatch[] @relation("QuestionImportActor")
+  preference UserPreference?
 
   @@unique([email])
   @@unique([username])
   @@map("user")
+}
+
+model UserPreference {
+  id                  String    @id @default(cuid())
+  userId              String    @unique
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  birthDate           DateTime?
+  language            String?
+  notificationType    String    @default("all")
+  communicationEmails Boolean   @default(false)
+  socialEmails        Boolean   @default(true)
+  marketingEmails     Boolean   @default(false)
+  securityEmails      Boolean   @default(true)
+  sidebarItems        Json?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@map("user_preference")
 }
 
 model Session {

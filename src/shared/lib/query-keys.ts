@@ -13,6 +13,13 @@ export const userQueryKeys = {
   list: (params?: { page?: number; pageSize?: number; filter?: string }) =>
     [...userQueryKeys.all, 'list', params] as const,
   profile: ['users', 'profile'] as const,
+  preferences: ['users', 'preferences'] as const,
+}
+
+export const dashboardQueryKeys = {
+  all: ['dashboard'] as const,
+  main: () => [...dashboardQueryKeys.all, 'main'] as const,
+  admin: () => [...dashboardQueryKeys.all, 'admin'] as const,
 }
 
 export const authQueryKeys = {

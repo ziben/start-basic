@@ -6,6 +6,8 @@ import { flushLogs } from '~/modules/audit/shared/services/server-log-writer'
 import { getAuth } from '~/modules/auth/shared/lib/auth'
 import { getDefaultNavigationRoleNames, getRoleNameById } from '~/modules/auth/shared/services/role.service'
 import { HealthPersonService } from '~/modules/health/shared/services/health-person.service'
+import { HealthReportService } from '~/modules/health/shared/services/health-report.service'
+import { UserPreferenceService } from '~/modules/identity/preferences/services/user-preference.service'
 import { UserService } from '~/modules/identity/users/services/user.service'
 import { moduleRegistry } from '~/modules'
 import { assertModuleEnabled, isModuleEnabled } from '~/modules/module-flags'
@@ -402,5 +404,76 @@ describe.runIf(shouldRunDbIntegration)('PostgreSQL integration smoke suite', () 
 
     const bootstrapData = await QuestionBankService.bootstrap({ id: userId, role: 'user' })
     expect(bootstrapData.banks.some((bank) => bank.id === bankSaveResult.id && bank.name === bankName)).toBe(true)
+  })
+
+  it('persists user preferences and supports full health report CRUD, metric correction, and trends', async () => {
+    const db = await getDb()
+    const userId = `pref_health_user_${runId}`
+    createdUserIds.add(userId)
+
+    await db.user.create({
+      data: {
+        id: userId,
+        name: `Pref Health User ${runId}`,
+        email: `pref-health-${runId}@example.com`,
+      },
+    })
+
+    const defaults = await UserPreferenceService.getForUser(userId)
+    expect(defaults.notificationType).toBe('all')
+
+    const updatedPref = await UserPreferenceService.updateForUser(userId, {
+      birthDate: '1992-08-18',
+      language: 'zh',
+      notificationType: 'mentions',
+      communicationEmails: true,
+      sidebarItems: ['recents', 'home', 'documents'],
+    })
+    expect(updatedPref).toMatchObject({
+      birthDate: '1992-08-18',
+      language: 'zh',
+      notificationType: 'mentions',
+      communicationEmails: true,
+      sidebarItems: ['recents', 'home', 'documents'],
+    })
+
+    const person = await HealthPersonService.createForUser(userId, {
+      name: `档案人-${runId}`,
+      relationLabel: '本人',
+    })
+    createdHealthPersonIds.add(person.id)
+
+    const updatedPerson = await HealthPersonService.updateForUser(userId, person.id, {
+      note: '烟雾测试备注',
+    })
+    expect(updatedPerson.note).toBe('烟雾测试备注')
+
+    const report1 = await HealthReportService.createFromManualText(userId, {
+      title: `2025 体检-${runId}`,
+      personId: person.id,
+      examDate: '2025-05-01',
+      ocrText: '空腹血糖,5.1,mmol/L,3.9-6.1,正常',
+    })
+    const report2 = await HealthReportService.createFromManualText(userId, {
+      title: `2026 体检-${runId}`,
+      personId: person.id,
+      examDate: '2026-05-01',
+      ocrText: '空腹血糖,6.5,mmol/L,3.9-6.1,偏高',
+    })
+
+    const metricId = report2.metrics[0]?.id
+    expect(metricId).toBeTruthy()
+    await HealthReportService.updateMetricForUser(userId, report2.id, metricId!, {
+      valueText: '5.8',
+    })
+
+    const trend = await HealthReportService.getMetricTrendForUser(userId, { personId: person.id })
+    expect(trend.points).toHaveLength(2)
+    expect(trend.points[1]).toMatchObject({ reportId: report2.id, numericValue: 5.8, flag: 'NORMAL' })
+
+    await HealthReportService.deleteForUser(userId, report1.id)
+    await HealthReportService.deleteForUser(userId, report2.id)
+    await HealthPersonService.deleteForUser(userId, person.id)
+    createdHealthPersonIds.delete(person.id)
   })
 })

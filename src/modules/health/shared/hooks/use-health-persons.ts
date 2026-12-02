@@ -1,7 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query'
 import { CACHE_TIME } from '~/shared/lib/query-client'
-import { createHealthPersonFn, listHealthPersonsFn } from '../server-fns/health-person.fn'
+import {
+  createHealthPersonFn,
+  deleteHealthPersonFn,
+  listHealthPersonsFn,
+  updateHealthPersonFn,
+} from '../server-fns/health-person.fn'
 
 export interface CreateHealthPersonData {
   readonly name: string
@@ -9,6 +14,15 @@ export interface CreateHealthPersonData {
   readonly birthDate?: string
   readonly relationLabel?: string
   readonly note?: string
+}
+
+export interface UpdateHealthPersonData {
+  readonly personId: string
+  readonly name?: string
+  readonly gender?: string | null
+  readonly birthDate?: string | null
+  readonly relationLabel?: string | null
+  readonly note?: string | null
 }
 
 export const healthPersonKeys = {
@@ -34,7 +48,39 @@ export function useCreateHealthPerson(): UseMutationResult<
   return useMutation({
     mutationFn: (data: CreateHealthPersonData) => createHealthPersonFn({ data }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: healthPersonKeys.all })
+      void queryClient.invalidateQueries({ queryKey: healthPersonKeys.all })
+    },
+  })
+}
+
+export function useUpdateHealthPerson(): UseMutationResult<
+  Awaited<ReturnType<typeof updateHealthPersonFn>>,
+  Error,
+  UpdateHealthPersonData
+> {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (data: UpdateHealthPersonData) => updateHealthPersonFn({ data }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: healthPersonKeys.all })
+      void queryClient.invalidateQueries({ queryKey: ['health', 'reports'] })
+    },
+  })
+}
+
+export function useDeleteHealthPerson(): UseMutationResult<
+  Awaited<ReturnType<typeof deleteHealthPersonFn>>,
+  Error,
+  string
+> {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (personId: string) => deleteHealthPersonFn({ data: { personId } }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: healthPersonKeys.all })
+      void queryClient.invalidateQueries({ queryKey: ['health', 'reports'] })
     },
   })
 }

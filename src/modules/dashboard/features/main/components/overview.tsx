@@ -1,72 +1,50 @@
-import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import type { MonthlyActivityPoint } from '~/shared/services/dashboard.service'
 
-const data = [
-  {
-    name: 'Jan',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Feb',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Mar',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Apr',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'May',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Jun',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Jul',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Aug',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Sep',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Oct',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Nov',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Dec',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-]
+export function Overview({ data }: { data: readonly MonthlyActivityPoint[] }) {
+  if (data.length === 0) {
+    return (
+      <div className='flex h-[320px] items-center justify-center text-sm text-muted-foreground'>
+        暂无近 6 个月活动数据
+      </div>
+    )
+  }
 
-export function Overview() {
   return (
-    <ResponsiveContainer width='100%' height={350}>
-      <BarChart data={data}>
-        <XAxis dataKey='name' stroke='#888888' fontSize={12} tickLine={false} axisLine={false} />
+    <ResponsiveContainer width='100%' height={320}>
+      <BarChart data={[...data]}>
+        <CartesianGrid strokeDasharray='3 3' vertical={false} stroke='var(--border)' opacity={0.5} />
+        <XAxis dataKey='label' stroke='#888888' fontSize={12} tickLine={false} axisLine={false} />
         <YAxis
-          direction='ltr'
+          allowDecimals={false}
           stroke='#888888'
           fontSize={12}
           tickLine={false}
           axisLine={false}
-          tickFormatter={(value) => `$${value}`}
         />
-        <Bar dataKey='total' fill='currentColor' radius={[4, 4, 0, 0]} className='fill-primary' />
+        <Tooltip
+          content={({ active, payload }) => {
+            if (!active || !payload?.length) return null
+            const point = payload[0]?.payload as MonthlyActivityPoint | undefined
+            if (!point) return null
+            return (
+              <div className='rounded-lg border bg-background/95 p-2.5 text-xs shadow-md'>
+                <div className='font-medium'>{point.monthKey}</div>
+                <div className='mt-1 text-muted-foreground'>体检报告：{point.healthReports}</div>
+                <div className='text-muted-foreground'>题库/组卷：{point.questionActivity}</div>
+              </div>
+            )
+          }}
+        />
+        <Bar dataKey='healthReports' name='体检报告' fill='currentColor' radius={[4, 4, 0, 0]} className='fill-primary' />
+        <Bar
+          dataKey='questionActivity'
+          name='题库/组卷'
+          fill='currentColor'
+          radius={[4, 4, 0, 0]}
+          className='fill-muted-foreground/50'
+        />
       </BarChart>
     </ResponsiveContainer>
   )
 }
-

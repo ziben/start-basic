@@ -19,6 +19,7 @@ vi.mock('../../shared/hooks/use-health-persons', () => ({
 vi.mock('../../shared/hooks/use-health-reports', () => ({
   useCreateHealthReport: () => ({ mutateAsync: mocks.createReport, isPending: false }),
   usePreviewHealthReport: () => ({ mutateAsync: mocks.preview, isPending: false }),
+  useExtractHealthFileText: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => mocks.navigate }))
 vi.mock('sonner', () => ({

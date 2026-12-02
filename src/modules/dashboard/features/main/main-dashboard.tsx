@@ -1,186 +1,227 @@
 import { Suspense, lazy } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
+import { Activity, AlertCircle, BookOpen, Download, FileText, RefreshCw, Users } from 'lucide-react'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Main } from '@/components/layout/main'
 import { TopNav } from '@/components/layout/top-nav'
+import { CACHE_TIME } from '~/shared/lib/query-client'
+import { dashboardQueryKeys } from '~/shared/lib/query-keys'
+import { getMainDashboardSummaryFn } from '~/shared/server-fns/dashboard.fn'
+import type { MainDashboardSummary } from '~/shared/services/dashboard.service'
 import { Analytics } from './components/analytics'
+import { RecentReportsList } from './components/recent-sales'
+
 const Overview = lazy(() => import('./components/overview').then((m) => ({ default: m.Overview })))
-import { RecentSales } from './components/recent-sales'
+
+const topNav = [
+  { title: '工作台', href: '/dashboard', isActive: true },
+  { title: '体检报告', href: '/health/reports', isActive: false },
+  { title: '题库管理', href: '/question-bank', isActive: false },
+  { title: '个人设置', href: '/settings', isActive: false },
+  { title: '帮助中心', href: '/help-center', isActive: false },
+]
+
+function downloadSummaryJson(summary: MainDashboardSummary): void {
+  const blob = new Blob([JSON.stringify(summary, null, 2)], { type: 'application/json;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = `dashboard-summary-${new Date().toISOString().slice(0, 10)}.json`
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  URL.revokeObjectURL(url)
+}
 
 export default function Dashboard() {
+  const { data: summary, isLoading, isFetching, error, refetch } = useQuery({
+    queryKey: dashboardQueryKeys.main(),
+    queryFn: () => getMainDashboardSummaryFn(),
+    staleTime: CACHE_TIME.SHORT,
+  })
+
   return (
-    <>
-      {/* ===== Top Heading ===== */}
-      <Main>
-        <div className='flex items-center gap-4 mb-4'>
-          <TopNav links={topNav} />
+    <Main>
+      <div className='mb-4 flex items-center gap-4'>
+        <TopNav links={topNav} />
+      </div>
+
+      <div className='mb-4 flex flex-wrap items-center justify-between gap-2'>
+        <h1 className='text-2xl font-bold tracking-tight'>工作台概览</h1>
+        <div className='flex items-center gap-2'>
+          <Button variant='outline' size='sm' onClick={() => void refetch()} disabled={isFetching}>
+            <RefreshCw className={`mr-2 h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
+            刷新
+          </Button>
+          <Button
+            size='sm'
+            disabled={!summary}
+            onClick={() => {
+              if (summary) downloadSummaryJson(summary)
+            }}
+          >
+            <Download className='mr-2 h-4 w-4' />
+            导出概览
+          </Button>
         </div>
-        <div className='mb-2 flex items-center justify-between space-y-2'>
-          <h1 className='text-2xl font-bold tracking-tight'>Dashboard</h1>
-          <div className='flex items-center space-x-2'>
-            <Button>Download</Button>
+      </div>
+
+      {error && (
+        <Alert variant='destructive' className='mb-4'>
+          <AlertCircle />
+          <AlertTitle>概览数据加载失败</AlertTitle>
+          <AlertDescription>{error instanceof Error ? error.message : '请稍后重试'}</AlertDescription>
+        </Alert>
+      )}
+
+      {isLoading || !summary ? (
+        <div className='space-y-4'>
+          <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
+            {[1, 2, 3, 4].map((item) => (
+              <Skeleton key={item} className='h-28 rounded-xl' />
+            ))}
           </div>
+          <Skeleton className='h-80 rounded-xl' />
         </div>
-        <Tabs orientation='vertical' defaultValue='overview' className='space-y-4'>
+      ) : (
+        <Tabs defaultValue='overview' className='space-y-4'>
           <div className='w-full overflow-x-auto pb-2'>
             <TabsList>
-              <TabsTrigger value='overview'>Overview</TabsTrigger>
-              <TabsTrigger value='analytics'>Analytics</TabsTrigger>
-              <TabsTrigger value='reports' disabled>
-                Reports
-              </TabsTrigger>
-              <TabsTrigger value='notifications' disabled>
-                Notifications
-              </TabsTrigger>
+              <TabsTrigger value='overview'>概览</TabsTrigger>
+              <TabsTrigger value='analytics'>趋势分析</TabsTrigger>
+              <TabsTrigger value='reports'>最近报告</TabsTrigger>
             </TabsList>
           </div>
+
           <TabsContent value='overview' className='space-y-4'>
             <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
               <Card>
                 <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                  <CardTitle className='text-sm font-medium'>Total Revenue</CardTitle>
-                  <svg
-                    xmlns='http://www.w3.org/2000/svg'
-                    viewBox='0 0 24 24'
-                    fill='none'
-                    stroke='currentColor'
-                    strokeLinecap='round'
-                    strokeLinejoin='round'
-                    strokeWidth='2'
-                    className='h-4 w-4 text-muted-foreground'
-                  >
-                    <path d='M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6' />
-                  </svg>
+                  <CardTitle className='text-sm font-medium'>健康档案人员</CardTitle>
+                  <Users className='h-4 w-4 text-muted-foreground' />
                 </CardHeader>
                 <CardContent>
-                  <div className='text-2xl font-bold'>$45,231.89</div>
-                  <p className='text-xs text-muted-foreground'>+20.1% from last month</p>
+                  <div className='text-2xl font-bold'>{summary.health.personCount}</div>
+                  <p className='text-xs text-muted-foreground'>共归档 {summary.health.reportCount} 份报告</p>
                 </CardContent>
               </Card>
+
               <Card>
                 <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                  <CardTitle className='text-sm font-medium'>Subscriptions</CardTitle>
-                  <svg
-                    xmlns='http://www.w3.org/2000/svg'
-                    viewBox='0 0 24 24'
-                    fill='none'
-                    stroke='currentColor'
-                    strokeLinecap='round'
-                    strokeLinejoin='round'
-                    strokeWidth='2'
-                    className='h-4 w-4 text-muted-foreground'
-                  >
-                    <path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2' />
-                    <circle cx='9' cy='7' r='4' />
-                    <path d='M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75' />
-                  </svg>
+                  <CardTitle className='text-sm font-medium'>异常体检指标</CardTitle>
+                  <Activity className='h-4 w-4 text-muted-foreground' />
                 </CardHeader>
                 <CardContent>
-                  <div className='text-2xl font-bold'>+2350</div>
-                  <p className='text-xs text-muted-foreground'>+180.1% from last month</p>
+                  <div className='text-2xl font-bold'>{summary.health.abnormalMetricCount}</div>
+                  <p className='text-xs text-muted-foreground'>总计 {summary.health.metricCount} 项指标</p>
                 </CardContent>
               </Card>
+
               <Card>
                 <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                  <CardTitle className='text-sm font-medium'>Sales</CardTitle>
-                  <svg
-                    xmlns='http://www.w3.org/2000/svg'
-                    viewBox='0 0 24 24'
-                    fill='none'
-                    stroke='currentColor'
-                    strokeLinecap='round'
-                    strokeLinejoin='round'
-                    strokeWidth='2'
-                    className='h-4 w-4 text-muted-foreground'
-                  >
-                    <rect width='20' height='14' x='2' y='5' rx='2' />
-                    <path d='M2 10h20' />
-                  </svg>
+                  <CardTitle className='text-sm font-medium'>个人题库与题目</CardTitle>
+                  <BookOpen className='h-4 w-4 text-muted-foreground' />
                 </CardHeader>
                 <CardContent>
-                  <div className='text-2xl font-bold'>+12,234</div>
-                  <p className='text-xs text-muted-foreground'>+19% from last month</p>
+                  <div className='text-2xl font-bold'>{summary.questionBank.questionCount}</div>
+                  <p className='text-xs text-muted-foreground'>{summary.questionBank.bankCount} 个题库</p>
                 </CardContent>
               </Card>
+
               <Card>
                 <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                  <CardTitle className='text-sm font-medium'>Active Now</CardTitle>
-                  <svg
-                    xmlns='http://www.w3.org/2000/svg'
-                    viewBox='0 0 24 24'
-                    fill='none'
-                    stroke='currentColor'
-                    strokeLinecap='round'
-                    strokeLinejoin='round'
-                    strokeWidth='2'
-                    className='h-4 w-4 text-muted-foreground'
-                  >
-                    <path d='M22 12h-4l-3 9L9 3l-3 9H2' />
-                  </svg>
+                  <CardTitle className='text-sm font-medium'>已组试卷</CardTitle>
+                  <FileText className='h-4 w-4 text-muted-foreground' />
                 </CardHeader>
                 <CardContent>
-                  <div className='text-2xl font-bold'>+573</div>
-                  <p className='text-xs text-muted-foreground'>+201 since last hour</p>
+                  <div className='text-2xl font-bold'>{summary.questionBank.paperCount}</div>
+                  <p className='text-xs text-muted-foreground'>支持在线编排与打印</p>
                 </CardContent>
               </Card>
             </div>
+
             <div className='grid grid-cols-1 gap-4 lg:grid-cols-7'>
               <Card className='col-span-1 lg:col-span-4'>
                 <CardHeader>
-                  <CardTitle>Overview</CardTitle>
+                  <CardTitle>近 6 个月活动趋势</CardTitle>
+                  <CardDescription>体检报告录入与题库组卷月度统计</CardDescription>
                 </CardHeader>
                 <CardContent className='ps-2'>
-                  <Suspense fallback={<Skeleton className='h-[350px] w-full rounded-lg' />}>
-                    <Overview />
+                  <Suspense fallback={<Skeleton className='h-[320px] w-full rounded-lg' />}>
+                    <Overview data={summary.monthlyActivity} />
                   </Suspense>
                 </CardContent>
               </Card>
+
               <Card className='col-span-1 lg:col-span-3'>
-                <CardHeader>
-                  <CardTitle>Recent Sales</CardTitle>
-                  <CardDescription>You made 265 sales this month.</CardDescription>
+                <CardHeader className='flex flex-row items-center justify-between'>
+                  <div>
+                    <CardTitle>最近体检报告</CardTitle>
+                    <CardDescription>共 {summary.health.reportCount} 份已归档报告</CardDescription>
+                  </div>
+                  <Button asChild variant='ghost' size='sm'>
+                    <Link to='/health/reports'>全部</Link>
+                  </Button>
                 </CardHeader>
                 <CardContent>
-                  <RecentSales />
+                  <RecentReportsList reports={summary.recentReports} />
                 </CardContent>
               </Card>
             </div>
           </TabsContent>
+
           <TabsContent value='analytics' className='space-y-4'>
-            <Analytics />
+            <Analytics summary={summary} />
+          </TabsContent>
+
+          <TabsContent value='reports' className='space-y-4'>
+            <Card>
+              <CardHeader className='flex flex-row items-center justify-between'>
+                <div>
+                  <CardTitle>最近体检报告明细</CardTitle>
+                  <CardDescription>点击报告标题查看指标与异常情况</CardDescription>
+                </div>
+                <Button asChild size='sm'>
+                  <Link to='/health/reports/new'>新建体检识别</Link>
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {summary.recentReports.length === 0 ? (
+                  <p className='py-8 text-center text-sm text-muted-foreground'>暂无体检报告</p>
+                ) : (
+                  <div className='divide-y'>
+                    {summary.recentReports.map((report) => (
+                      <div key={report.id} className='flex items-center justify-between gap-3 py-3'>
+                        <div className='min-w-0'>
+                          <Link
+                            to='/health/reports/$reportId'
+                            params={{ reportId: report.id }}
+                            className='font-medium hover:underline'
+                          >
+                            {report.title}
+                          </Link>
+                          <div className='text-xs text-muted-foreground'>
+                            {report.personName ?? '未分配人员'} · {report.metricCount} 项指标
+                          </div>
+                        </div>
+                        <Badge variant={report.abnormalCount > 0 ? 'destructive' : 'outline'}>
+                          {report.abnormalCount > 0 ? `${report.abnormalCount} 项异常` : '正常'}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
           </TabsContent>
         </Tabs>
-      </Main>
-    </>
+      )}
+    </Main>
   )
 }
-
-const topNav = [
-  {
-    title: 'Overview',
-    href: 'dashboard/overview',
-    isActive: true,
-    disabled: false,
-  },
-  {
-    title: 'Customers',
-    href: 'dashboard/customers',
-    isActive: false,
-    disabled: true,
-  },
-  {
-    title: 'Products',
-    href: 'dashboard/products',
-    isActive: false,
-    disabled: true,
-  },
-  {
-    title: 'Settings',
-    href: 'dashboard/settings',
-    isActive: false,
-    disabled: true,
-  },
-]
-

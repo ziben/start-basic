@@ -1,12 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query'
 import { CACHE_TIME } from '~/shared/lib/query-client'
+import type { ParsedHealthMetricFlag } from '../ocr/parse-health-report-text'
 import {
   compareHealthReportsFn,
   createHealthReportFn,
+  deleteHealthReportFn,
+  extractHealthFileTextFn,
+  getHealthMetricTrendFn,
   getHealthReportFn,
   listHealthReportsFn,
   previewHealthReportFn,
+  updateHealthMetricFn,
+  updateHealthReportFn,
 } from '../server-fns/health-report.fn'
 
 export interface HealthReportFilters {
@@ -24,6 +30,29 @@ export interface CreateHealthReportData {
   readonly ocrText: string
 }
 
+export interface UpdateHealthReportData {
+  readonly reportId: string
+  readonly title?: string
+  readonly personId?: string | null
+  readonly examDate?: string | null
+}
+
+export interface UpdateHealthMetricData {
+  readonly reportId: string
+  readonly metricId: string
+  readonly valueText?: string
+  readonly unit?: string | null
+  readonly referenceRange?: string | null
+  readonly flag?: ParsedHealthMetricFlag
+}
+
+export interface ExtractHealthFileTextData {
+  readonly fileName: string
+  readonly mimeType?: string
+  readonly textContent?: string
+  readonly fileBase64?: string
+}
+
 export const healthReportKeys = {
   all: ['health', 'reports'] as const,
   lists: () => [...healthReportKeys.all, 'list'] as const,
@@ -31,6 +60,8 @@ export const healthReportKeys = {
   detail: (reportId: string) => [...healthReportKeys.all, 'detail', reportId] as const,
   compare: (leftReportId: string, rightReportId: string) =>
     [...healthReportKeys.all, 'compare', leftReportId, rightReportId] as const,
+  trend: (personId: string, metricCode?: string) =>
+    [...healthReportKeys.all, 'trend', personId, metricCode ?? ''] as const,
 }
 
 export function useHealthReportsQuery(
@@ -58,6 +89,16 @@ export function usePreviewHealthReport(): UseMutationResult<
   })
 }
 
+export function useExtractHealthFileText(): UseMutationResult<
+  Awaited<ReturnType<typeof extractHealthFileTextFn>>,
+  Error,
+  ExtractHealthFileTextData
+> {
+  return useMutation({
+    mutationFn: (data: ExtractHealthFileTextData) => extractHealthFileTextFn({ data }),
+  })
+}
+
 export function useHealthReportQuery(reportId: string): UseQueryResult<Awaited<ReturnType<typeof getHealthReportFn>>> {
   return useQuery({
     queryKey: healthReportKeys.detail(reportId),
@@ -75,6 +116,15 @@ export function useCompareHealthReportsQuery(leftReportId: string, rightReportId
   })
 }
 
+export function useHealthMetricTrendQuery(personId: string, metricCode?: string) {
+  return useQuery({
+    queryKey: healthReportKeys.trend(personId, metricCode),
+    queryFn: () => getHealthMetricTrendFn({ data: { personId, metricCode: metricCode || undefined } }),
+    enabled: personId.length > 0,
+    staleTime: CACHE_TIME.SHORT,
+  })
+}
+
 export function useCreateHealthReport(): UseMutationResult<
   Awaited<ReturnType<typeof createHealthReportFn>>,
   Error,
@@ -85,8 +135,57 @@ export function useCreateHealthReport(): UseMutationResult<
   return useMutation({
     mutationFn: (data: CreateHealthReportData) => createHealthReportFn({ data }),
     onSuccess: (report) => {
-      queryClient.invalidateQueries({ queryKey: healthReportKeys.lists() })
+      void queryClient.invalidateQueries({ queryKey: healthReportKeys.all })
       queryClient.setQueryData(healthReportKeys.detail(report.id), report)
+    },
+  })
+}
+
+export function useUpdateHealthReport(): UseMutationResult<
+  Awaited<ReturnType<typeof updateHealthReportFn>>,
+  Error,
+  UpdateHealthReportData
+> {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (data: UpdateHealthReportData) => updateHealthReportFn({ data }),
+    onSuccess: (report) => {
+      void queryClient.invalidateQueries({ queryKey: healthReportKeys.all })
+      queryClient.setQueryData(healthReportKeys.detail(report.id), report)
+    },
+  })
+}
+
+export function useDeleteHealthReport(): UseMutationResult<
+  Awaited<ReturnType<typeof deleteHealthReportFn>>,
+  Error,
+  string
+> {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (reportId: string) => deleteHealthReportFn({ data: { reportId } }),
+    onSuccess: (_res, reportId) => {
+      queryClient.removeQueries({ queryKey: healthReportKeys.detail(reportId) })
+      void queryClient.invalidateQueries({ queryKey: healthReportKeys.all })
+    },
+  })
+}
+
+export function useUpdateHealthMetric(): UseMutationResult<
+  Awaited<ReturnType<typeof updateHealthMetricFn>>,
+  Error,
+  UpdateHealthMetricData
+> {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (data: UpdateHealthMetricData) => updateHealthMetricFn({ data }),
+    onSuccess: (_res, variables) => {
+      void queryClient.invalidateQueries({ queryKey: healthReportKeys.detail(variables.reportId) })
+      void queryClient.invalidateQueries({ queryKey: healthReportKeys.lists() })
+      void queryClient.invalidateQueries({ queryKey: healthReportKeys.all })
     },
   })
 }

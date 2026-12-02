@@ -9,6 +9,9 @@ export type RuntimeConfigShape = {
   'module.payment.enabled': boolean
   'module.health.enabled': boolean
   'module.question-bank.enabled': boolean
+  'health.ocr.endpoint': string
+  'health.ocr.apiKey': string
+  'health.ocr.timeoutMs': number
 }
 
 export type RuntimeConfigKey = keyof RuntimeConfigShape
@@ -45,6 +48,9 @@ export function buildRuntimeConfigDefaults(
     'module.payment.enabled': parseBoolean(env.MODULE_PAYMENT_ENABLED, true),
     'module.health.enabled': parseBoolean(env.MODULE_HEALTH_ENABLED, true),
     'module.question-bank.enabled': parseBoolean(env.MODULE_QUESTION_BANK_ENABLED, true),
+    'health.ocr.endpoint': env.HEALTH_OCR_ENDPOINT || '',
+    'health.ocr.apiKey': env.HEALTH_OCR_API_KEY || '',
+    'health.ocr.timeoutMs': parseNumber(env.HEALTH_OCR_TIMEOUT_MS, 20_000),
   }
 }
 
@@ -63,7 +69,8 @@ export function normalizeRuntimeConfigValue<K extends RuntimeConfigKey>(
       return defaults[key]
     }
     case 'log.system.sampleRate':
-    case 'log.maxBodyBytes': {
+    case 'log.maxBodyBytes':
+    case 'health.ocr.timeoutMs': {
       if (typeof raw === 'number' && Number.isFinite(raw)) return raw as RuntimeConfigShape[K]
       if (typeof raw === 'string') {
         const n = Number(raw)
@@ -83,7 +90,9 @@ export function normalizeRuntimeConfigValue<K extends RuntimeConfigKey>(
       return fallback as RuntimeConfigShape[K]
     }
     case 'log.dir':
-    case 'homeRoute_mobile': {
+    case 'homeRoute_mobile':
+    case 'health.ocr.endpoint':
+    case 'health.ocr.apiKey': {
       if (typeof raw === 'string' && raw.length > 0) return raw as RuntimeConfigShape[K]
       return defaults[key]
     }

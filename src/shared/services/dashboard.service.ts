@@ -1,0 +1,377 @@
+import { getDb } from '~/shared/lib/db'
+
+export interface MonthlyActivityPoint {
+  readonly monthKey: string
+  readonly label: string
+  readonly healthReports: number
+  readonly questionActivity: number
+  readonly total: number
+}
+
+export interface MainDashboardRecentReport {
+  readonly id: string
+  readonly title: string
+  readonly examDate: string | null
+  readonly createdAt: string
+  readonly personName: string | null
+  readonly metricCount: number
+  readonly abnormalCount: number
+}
+
+export interface MainDashboardRecentActivity {
+  readonly id: string
+  readonly action: string
+  readonly targetType: string
+  readonly success: boolean
+  readonly message: string | null
+  readonly createdAt: string
+}
+
+export interface MainDashboardSummary {
+  readonly generatedAt: string
+  readonly health: {
+    readonly personCount: number
+    readonly reportCount: number
+    readonly metricCount: number
+    readonly abnormalMetricCount: number
+  }
+  readonly questionBank: {
+    readonly bankCount: number
+    readonly questionCount: number
+    readonly paperCount: number
+  }
+  readonly monthlyActivity: MonthlyActivityPoint[]
+  readonly recentReports: MainDashboardRecentReport[]
+  readonly recentActivities: MainDashboardRecentActivity[]
+}
+
+export interface AdminTrafficBucket {
+  readonly time: string
+  readonly requests: number
+  readonly latency: number
+  readonly errors: number
+}
+
+export interface AdminRecentAuditLog {
+  readonly id: string
+  readonly action: string
+  readonly targetType: string
+  readonly user: string
+  readonly success: boolean
+  readonly message: string | null
+  readonly createdAt: string
+}
+
+export interface AdminDashboardSummary {
+  readonly generatedAt: string
+  readonly users: {
+    readonly total: number
+    readonly newLast30Days: number
+    readonly activeSessions: number
+  }
+  readonly traffic24h: {
+    readonly requests: number
+    readonly avgLatencyMs: number
+    readonly p95LatencyMs: number
+    readonly errorCount: number
+    readonly availabilityPercent: number
+    readonly buckets: AdminTrafficBucket[]
+  }
+  readonly business: {
+    readonly paidOrdersCount: number
+    readonly paidAmountFen: number
+    readonly totalHealthReports: number
+    readonly totalQuestionBanks: number
+  }
+  readonly recentLogs: AdminRecentAuditLog[]
+}
+
+const ABNORMAL_FLAGS = ['LOW', 'HIGH', 'ABNORMAL'] as const
+
+export function buildMonthlyWindow(now: Date, months = 6): Array<{ key: string; label: string; start: Date }> {
+  const result: Array<{ key: string; label: string; start: Date }> = []
+  const baseYear = now.getUTCFullYear()
+  const baseMonth = now.getUTCMonth()
+
+  for (let offset = months - 1; offset >= 0; offset -= 1) {
+    const start = new Date(Date.UTC(baseYear, baseMonth - offset, 1, 0, 0, 0, 0))
+    const key = `${start.getUTCFullYear()}-${String(start.getUTCMonth() + 1).padStart(2, '0')}`
+    const label = `${start.getUTCMonth() + 1}月`
+    result.push({ key, label, start })
+  }
+
+  return result
+}
+
+export function computePercentile(values: readonly number[], percentile: number): number {
+  if (values.length === 0) return 0
+  const sorted = [...values].sort((a, b) => a - b)
+  const index = Math.min(sorted.length - 1, Math.max(0, Math.ceil((percentile / 100) * sorted.length) - 1))
+  return Math.round(sorted[index] ?? 0)
+}
+
+export function buildTrafficBuckets(
+  logs: ReadonlyArray<{ createdAt: Date; durationMs: number; status: number }>,
+  now: Date
+): AdminTrafficBucket[] {
+  const startOfDay = new Date(now)
+  startOfDay.setMinutes(0, 0, 0)
+  startOfDay.setHours(startOfDay.getHours() - 21)
+
+  const buckets = Array.from({ length: 8 }, (_, index) => {
+    const slot = new Date(startOfDay.getTime() + index * 3 * 60 * 60 * 1000)
+    const hour = String(slot.getHours()).padStart(2, '0')
+    return {
+      time: `${hour}:00`,
+      slotStart: slot.getTime(),
+      slotEnd: slot.getTime() + 3 * 60 * 60 * 1000,
+      requests: 0,
+      latencySum: 0,
+      errors: 0,
+    }
+  })
+
+  for (const log of logs) {
+    const ts = log.createdAt.getTime()
+    const bucket = buckets.find((entry) => ts >= entry.slotStart && ts < entry.slotEnd) ?? buckets[buckets.length - 1]
+    if (!bucket) continue
+    bucket.requests += 1
+    bucket.latencySum += log.durationMs
+    if (log.status >= 500) {
+      bucket.errors += 1
+    }
+  }
+
+  return buckets.map((bucket) => ({
+    time: bucket.time,
+    requests: bucket.requests,
+    latency: bucket.requests > 0 ? Math.round(bucket.latencySum / bucket.requests) : 0,
+    errors: bucket.errors,
+  }))
+}
+
+export async function getMainDashboardSummary(userId: string): Promise<MainDashboardSummary> {
+  const db = await getDb()
+  const now = new Date()
+  const months = buildMonthlyWindow(now, 6)
+  const rangeStart = months[0]?.start ?? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 1))
+
+  const [
+    personCount,
+    reportCount,
+    metricCount,
+    abnormalMetricCount,
+    recentReportsRaw,
+    bankCount,
+    questionCount,
+    paperCount,
+    monthlyReports,
+    monthlyPapers,
+    monthlyImports,
+    recentAuditRows,
+  ] = await Promise.all([
+    db.healthPerson.count({ where: { ownerUserId: userId } }),
+    db.healthReport.count({ where: { userId } }),
+    db.healthMetricResult.count({ where: { report: { userId } } }),
+    db.healthMetricResult.count({
+      where: {
+        report: { userId },
+        flag: { in: [...ABNORMAL_FLAGS] },
+      },
+    }),
+    db.healthReport.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      take: 6,
+      select: {
+        id: true,
+        title: true,
+        examDate: true,
+        createdAt: true,
+        person: { select: { name: true } },
+        _count: { select: { metrics: true } },
+      },
+    }),
+    db.questionBank.count({ where: { ownerId: userId, archived: false } }),
+    db.bankQuestion.count({ where: { bank: { ownerId: userId, archived: false } } }),
+    db.questionPaper.count({ where: { ownerId: userId, archived: false } }),
+    db.healthReport.findMany({
+      where: { userId, createdAt: { gte: rangeStart } },
+      select: { createdAt: true },
+    }),
+    db.questionPaper.findMany({
+      where: { ownerId: userId, createdAt: { gte: rangeStart } },
+      select: { createdAt: true },
+    }),
+    db.questionImportBatch.findMany({
+      where: { actorId: userId, createdAt: { gte: rangeStart } },
+      select: { createdAt: true },
+    }),
+    db.auditLog.findMany({
+      where: { actorUserId: userId },
+      orderBy: { createdAt: 'desc' },
+      take: 8,
+      select: {
+        id: true,
+        action: true,
+        targetType: true,
+        success: true,
+        message: true,
+        createdAt: true,
+      },
+    }),
+  ])
+
+  const recentReportIds = recentReportsRaw.map((report) => report.id)
+  const abnormalGrouped =
+    recentReportIds.length > 0
+      ? await db.healthMetricResult.groupBy({
+          by: ['reportId'],
+          where: {
+            reportId: { in: recentReportIds },
+            flag: { in: [...ABNORMAL_FLAGS] },
+          },
+          _count: { _all: true },
+        })
+      : []
+
+  const abnormalByReportId = new Map(abnormalGrouped.map((row) => [row.reportId, row._count._all]))
+
+  const monthMap = new Map(
+    months.map((m) => [m.key, { monthKey: m.key, label: m.label, healthReports: 0, questionActivity: 0 }])
+  )
+
+  for (const row of monthlyReports) {
+    const key = `${row.createdAt.getUTCFullYear()}-${String(row.createdAt.getUTCMonth() + 1).padStart(2, '0')}`
+    const entry = monthMap.get(key)
+    if (entry) entry.healthReports += 1
+  }
+  for (const row of [...monthlyPapers, ...monthlyImports]) {
+    const key = `${row.createdAt.getUTCFullYear()}-${String(row.createdAt.getUTCMonth() + 1).padStart(2, '0')}`
+    const entry = monthMap.get(key)
+    if (entry) entry.questionActivity += 1
+  }
+
+  return {
+    generatedAt: now.toISOString(),
+    health: {
+      personCount,
+      reportCount,
+      metricCount,
+      abnormalMetricCount,
+    },
+    questionBank: {
+      bankCount,
+      questionCount,
+      paperCount,
+    },
+    monthlyActivity: [...monthMap.values()].map((item) => ({
+      ...item,
+      total: item.healthReports + item.questionActivity,
+    })),
+    recentReports: recentReportsRaw.map((report) => ({
+      id: report.id,
+      title: report.title,
+      examDate: report.examDate ? report.examDate.toISOString() : null,
+      createdAt: report.createdAt.toISOString(),
+      personName: report.person?.name ?? null,
+      metricCount: report._count.metrics,
+      abnormalCount: abnormalByReportId.get(report.id) ?? 0,
+    })),
+    recentActivities: recentAuditRows.map((row) => ({
+      id: row.id,
+      action: row.action,
+      targetType: row.targetType,
+      success: row.success,
+      message: row.message,
+      createdAt: row.createdAt.toISOString(),
+    })),
+  }
+}
+
+export async function getAdminDashboardSummary(): Promise<AdminDashboardSummary> {
+  const db = await getDb()
+  const now = new Date()
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+  const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000)
+
+  const [
+    totalUsers,
+    newLast30Days,
+    activeSessions,
+    logs24h,
+    paidAggregate,
+    totalHealthReports,
+    totalQuestionBanks,
+    recentAuditLogs,
+  ] = await Promise.all([
+    db.user.count(),
+    db.user.count({ where: { createdAt: { gte: thirtyDaysAgo } } }),
+    db.session.count({ where: { expiresAt: { gt: now } } }),
+    db.systemLog.findMany({
+      where: { createdAt: { gte: oneDayAgo } },
+      select: { createdAt: true, durationMs: true, status: true },
+    }),
+    db.paymentOrder.aggregate({
+      where: { status: 'SUCCESS' },
+      _count: { _all: true },
+      _sum: { amount: true },
+    }),
+    db.healthReport.count(),
+    db.questionBank.count({ where: { archived: false } }),
+    db.auditLog.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 8,
+      select: {
+        id: true,
+        action: true,
+        targetType: true,
+        success: true,
+        message: true,
+        createdAt: true,
+        actorUser: { select: { email: true, name: true } },
+      },
+    }),
+  ])
+
+  const durations = logs24h.map((log) => log.durationMs)
+  const requests = logs24h.length
+  const errorCount = logs24h.filter((log) => log.status >= 500).length
+  const avgLatencyMs =
+    requests > 0 ? Math.round(durations.reduce((acc, value) => acc + value, 0) / requests) : 0
+  const p95LatencyMs = computePercentile(durations, 95)
+  const availabilityPercent =
+    requests > 0 ? Number((((requests - errorCount) / requests) * 100).toFixed(2)) : 100
+
+  return {
+    generatedAt: now.toISOString(),
+    users: {
+      total: totalUsers,
+      newLast30Days,
+      activeSessions,
+    },
+    traffic24h: {
+      requests,
+      avgLatencyMs,
+      p95LatencyMs,
+      errorCount,
+      availabilityPercent,
+      buckets: buildTrafficBuckets(logs24h, now),
+    },
+    business: {
+      paidOrdersCount: paidAggregate._count._all,
+      paidAmountFen: paidAggregate._sum.amount ?? 0,
+      totalHealthReports,
+      totalQuestionBanks,
+    },
+    recentLogs: recentAuditLogs.map((row) => ({
+      id: row.id,
+      action: row.action,
+      targetType: row.targetType,
+      user: row.actorUser?.email ?? row.actorUser?.name ?? 'system',
+      success: row.success,
+      message: row.message,
+      createdAt: row.createdAt.toISOString(),
+    })),
+  }
+}

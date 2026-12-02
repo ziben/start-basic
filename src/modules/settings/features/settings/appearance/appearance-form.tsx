@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { toast } from 'sonner'
 import { useTheme } from '@/shared/context/theme-provider'
 import { Button } from '@/components/ui/button'
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
@@ -16,7 +17,7 @@ export function AppearanceForm(): React.ReactElement {
   const { theme, setTheme } = useTheme()
 
   const defaultValues: Partial<AppearanceFormValues> = {
-    theme: theme as 'light' | 'dark',
+    theme: theme === 'dark' ? 'dark' : 'light',
   }
 
   const form = useForm<AppearanceFormValues>({
@@ -26,6 +27,7 @@ export function AppearanceForm(): React.ReactElement {
 
   function onSubmit(data: AppearanceFormValues): void {
     if (data.theme !== theme) setTheme(data.theme)
+    toast.success('主题偏好已保存')
   }
 
   return (
@@ -36,8 +38,8 @@ export function AppearanceForm(): React.ReactElement {
           name='theme'
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Theme</FormLabel>
-              <FormDescription>Select the theme for the dashboard.</FormDescription>
+              <FormLabel>界面主题</FormLabel>
+              <FormDescription>选择控制台的浅色或深色外观。</FormDescription>
               <FormMessage />
               <RadioGroup
                 onValueChange={field.onChange}
@@ -65,7 +67,7 @@ export function AppearanceForm(): React.ReactElement {
                         </div>
                       </div>
                     </div>
-                    <span className='block w-full p-2 text-center font-normal'>Light</span>
+                    <span className='block w-full p-2 text-center font-normal'>浅色</span>
                   </FormLabel>
                 </FormItem>
                 <FormItem>
@@ -89,7 +91,7 @@ export function AppearanceForm(): React.ReactElement {
                         </div>
                       </div>
                     </div>
-                    <span className='block w-full p-2 text-center font-normal'>Dark</span>
+                    <span className='block w-full p-2 text-center font-normal'>深色</span>
                   </FormLabel>
                 </FormItem>
               </RadioGroup>
@@ -97,7 +99,7 @@ export function AppearanceForm(): React.ReactElement {
           )}
         />
 
-        <Button type='submit'>Update preferences</Button>
+        <Button type='submit'>保存外观设置</Button>
       </form>
     </Form>
   )

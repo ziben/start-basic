@@ -27,8 +27,17 @@ const knownFlags = new Map<string, ParsedHealthMetricFlag>([
 ])
 
 const ignoredLinePattern = /^(项目|指标|名称|参考范围|单位|结果|检验|报告|姓名|性别|年龄|科室|医生|样本)/i
+const valueTokenPattern = /^([<>≤≥]?\s*-?\d+(?:\.\d+)?|阴性|阳性|未见异常|正常|异常)$/
 const valuePattern = /^(.+?)\s+([<>≤≥]?\s*-?\d+(?:\.\d+)?|阴性|阳性|未见异常|正常|异常)\s*(.*)$/
 const rangePattern = /^[<>≤≥]?\s*-?\d+(?:\.\d+)?\s*(?:[-~—至]\s*[<>≤≥]?\s*-?\d+(?:\.\d+)?)$/
+const minMaxRangePattern = /^(-?\d+(?:\.\d+)?)\s*[-~—至]\s*(-?\d+(?:\.\d+)?)$/
+const upperBoundRangePattern = /^(<|<=|≤)\s*(-?\d+(?:\.\d+)?)$/
+const lowerBoundRangePattern = /^(>|>=|≥)\s*(-?\d+(?:\.\d+)?)$/
+
+function isReferenceRangeToken(part: string): boolean {
+  const clean = part.replace(/\s+/g, '')
+  return rangePattern.test(clean) || upperBoundRangePattern.test(clean) || lowerBoundRangePattern.test(clean)
+}
 
 export function parseHealthReportText(text: string): ParsedHealthMetric[] {
   return parseHealthReportTextDetailed(text).metrics
@@ -50,15 +59,22 @@ export function parseHealthReportTextDetailed(text: string): HealthReportParseRe
   const metrics: ParsedHealthMetric[] = []
   const skippedLines: SkippedLine[] = []
 
-  for (const line of normalizeLines(text)) {
-    if (ignoredLinePattern.test(line)) {
-      skippedLines.push({ rawLine: line, reason: '非指标行' })
+  for (const rawLine of text.split(/\r?\n/)) {
+    const trimmedRaw = rawLine.trim()
+    if (!trimmedRaw) continue
+
+    const normalizedForHeader = trimmedRaw.replace(/[\t,]+/g, ' ').replace(/\s+/g, ' ').trim()
+    if (ignoredLinePattern.test(normalizedForHeader)) {
+      skippedLines.push({ rawLine: normalizedForHeader, reason: '非指标行' })
       continue
     }
 
-    const metric = parseMetricLine(line, metrics.length)
+    const metric =
+      parseDelimitedLine(trimmedRaw, metrics.length) ??
+      parseMetricLine(normalizedForHeader, metrics.length)
+
     if (!metric) {
-      skippedLines.push({ rawLine: line, reason: '无法识别数值' })
+      skippedLines.push({ rawLine: normalizedForHeader, reason: '无法识别数值' })
       continue
     }
 
@@ -68,11 +84,67 @@ export function parseHealthReportTextDetailed(text: string): HealthReportParseRe
   return { metrics, skippedLines }
 }
 
-function normalizeLines(text: string): string[] {
-  return text
-    .split(/\r?\n/)
-    .map((line) => line.replace(/\t/g, ' ').replace(/\s+/g, ' ').trim())
-    .filter((line) => line.length > 0)
+function splitCsvColumns(line: string): string[] | null {
+  const delimiter = line.includes('\t') ? '\t' : line.includes(',') ? ',' : null
+  if (!delimiter) return null
+
+  const columns: string[] = []
+  let current = ''
+  let inQuotes = false
+
+  for (let i = 0; i < line.length; i += 1) {
+    const char = line[i]
+    if (char === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"'
+        i += 1
+      } else {
+        inQuotes = !inQuotes
+      }
+      continue
+    }
+    if (char === delimiter && !inQuotes) {
+      columns.push(current.trim())
+      current = ''
+      continue
+    }
+    current += char
+  }
+  columns.push(current.trim())
+
+  return columns.filter((col) => col.length > 0)
+}
+
+function parseDelimitedLine(rawLine: string, orderIndex: number): ParsedHealthMetric | null {
+  const cols = splitCsvColumns(rawLine)
+  if (!cols || cols.length < 2) return null
+
+  const rawName = cleanupName(cols[0])
+  if (!rawName || rawName.length > 40) return null
+
+  const valueCandidate = cols[1].replace(/\s+/g, '')
+  if (!valueTokenPattern.test(cols[1].trim()) && !valueTokenPattern.test(valueCandidate)) {
+    return null
+  }
+
+  const valueText = valueCandidate
+  const tail = cols.slice(2).join(' ').trim()
+  const numericValue = parseNumericValue(valueText)
+  const unit = extractUnit(tail)
+  const referenceRange = extractReferenceRange(tail)
+  const explicitFlag = extractFlag(tail, valueText)
+  const flag = explicitFlag !== 'UNKNOWN' ? explicitFlag : inferFlagFromRange(numericValue, referenceRange)
+
+  return {
+    rawName,
+    valueText,
+    numericValue,
+    unit,
+    referenceRange,
+    flag,
+    rawLine: cols.join(' '),
+    orderIndex,
+  }
 }
 
 function parseMetricLine(line: string, orderIndex: number): ParsedHealthMetric | null {
@@ -85,16 +157,65 @@ function parseMetricLine(line: string, orderIndex: number): ParsedHealthMetric |
 
   if (!rawName || rawName.length > 40) return null
 
+  const numericValue = parseNumericValue(valueText)
+  const unit = extractUnit(tail)
+  const referenceRange = extractReferenceRange(tail)
+  const explicitFlag = extractFlag(tail, valueText)
+  const flag = explicitFlag !== 'UNKNOWN' ? explicitFlag : inferFlagFromRange(numericValue, referenceRange)
+
   return {
     rawName,
     valueText,
-    numericValue: parseNumericValue(valueText),
-    unit: extractUnit(tail),
-    referenceRange: extractReferenceRange(tail),
-    flag: extractFlag(tail, valueText),
+    numericValue,
+    unit,
+    referenceRange,
+    flag,
     rawLine: line,
     orderIndex,
   }
+}
+
+export function inferFlagFromRange(
+  numericValue: number | undefined,
+  referenceRange: string | undefined
+): ParsedHealthMetricFlag {
+  if (numericValue === undefined || !Number.isFinite(numericValue) || !referenceRange) {
+    return 'UNKNOWN'
+  }
+
+  const clean = referenceRange.replace(/\s+/g, '')
+  const minMax = clean.match(minMaxRangePattern)
+  if (minMax) {
+    const min = Number(minMax[1])
+    const max = Number(minMax[2])
+    if (Number.isFinite(min) && Number.isFinite(max) && min <= max) {
+      if (numericValue < min) return 'LOW'
+      if (numericValue > max) return 'HIGH'
+      return 'NORMAL'
+    }
+  }
+
+  const upper = clean.match(upperBoundRangePattern)
+  if (upper) {
+    const max = Number(upper[2])
+    if (Number.isFinite(max)) {
+      const strict = upper[1] === '<'
+      const isNormal = strict ? numericValue < max : numericValue <= max
+      return isNormal ? 'NORMAL' : 'HIGH'
+    }
+  }
+
+  const lower = clean.match(lowerBoundRangePattern)
+  if (lower) {
+    const min = Number(lower[2])
+    if (Number.isFinite(min)) {
+      const strict = lower[1] === '>'
+      const isNormal = strict ? numericValue > min : numericValue >= min
+      return isNormal ? 'NORMAL' : 'LOW'
+    }
+  }
+
+  return 'UNKNOWN'
 }
 
 function cleanupName(name: string): string {
@@ -104,7 +225,7 @@ function cleanupName(name: string): string {
     .trim()
 }
 
-function parseNumericValue(valueText: string): number | undefined {
+export function parseNumericValue(valueText: string): number | undefined {
   const match = valueText.match(/-?\d+(?:\.\d+)?/)
   if (!match) return undefined
 
@@ -126,7 +247,7 @@ function extractFlag(tail: string, valueText: string): ParsedHealthMetricFlag {
 
 function extractReferenceRange(tail: string): string | undefined {
   return splitTail(tail)
-    .find((part) => rangePattern.test(part))
+    .find((part) => isReferenceRangeToken(part))
     ?.replace(/\s+/g, '')
 }
 
@@ -144,7 +265,7 @@ function splitTail(tail: string): string[] {
 }
 
 function isUnitToken(part: string): boolean {
-  if (rangePattern.test(part)) return false
+  if (isReferenceRangeToken(part)) return false
   if (matchFlag(part) !== 'UNKNOWN') return false
   return /[/%a-zA-Zμµ]/.test(part)
 }

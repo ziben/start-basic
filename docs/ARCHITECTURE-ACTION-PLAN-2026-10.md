@@ -95,4 +95,19 @@
 - 后续普通应用修复按已授权范围继续；大范围移动、共享契约或数据库结构变更、根配置与 CI 变更、凭据轮换、历史重写和部署，需要明确覆盖对应操作的授权。
 - 不新增框架、依赖或通用脚手架；若已有实现足够，只补缺口与验证。
 - 每步记录修改、运行检查、结果和未验证项；不把历史测试结果当成本轮验证，不把代码提交当成生产验收。
-- 路线状态随实际交付更新：第 1～4 步的本地代码与 CI 证据已收口；organization、RBAC 和 system-config 第一切片已完成；第 5 步已取得本地真实浏览器基线，仍需有效登录态瀑布和生产数据。
+- 路线状态随实际交付更新：第 1～4 步的本地代码与 CI 证据已收口；organization、RBAC 和 system-config 第一切片已完成；第 5 步已于 2026-12-02 补充本地真实登录态端到端与壁钟加载采样（见 `docs/baselines/2026-12-02-browser-performance.md`），仍缺生产环境实测数据。
+
+## 历史 `zc_*` 兼容表治理评估（2026-12-02，只评估不删表）
+
+1. **当前核对范围**：`db/prisma/migrations_pg/20260210012816_init_pg/migration.sql` 中历史遗留了 13 张 `zc_*` 表：`zc_user_profile`、`zc_reading`、`zc_points_history`、`zc_balance_history`、`zc_referral`、`zc_share_link`、`zc_share_return`、`zc_share_action`、`zc_rebate_ledger`、`zc_withdraw_request`、`zc_tarot_card`、`zc_ai_cache`、`zc_config`。
+2. **代码与 Schema 引用核查**：当前 `src/` 与 `db/prisma/schema/*.prisma.part` 中已无任何 `zc_*` 表引用（`zc_config` 已于历史迁移中过渡到 `system_config`）。
+3. **非破坏性处置建议（下线前必做）**：
+   - 在目标 PostgreSQL 实例先执行只读行数盘点，确认各表是否仍有历史业务数据：
+     ```sql
+     SELECT relname AS table_name, n_live_tup AS approx_rows
+     FROM pg_stat_user_tables
+     WHERE relname LIKE 'zc\_%' ESCAPE '\'
+     ORDER BY relname;
+     ```
+   - 若确认需保留历史归档，先使用 `pg_dump -t 'zc_*'` 单独导出备份。
+   - 待生产管理员确认零读取且备份完成后，再通过单独授权的新增 Prisma 迁移执行 `DROP TABLE IF EXISTS ...`，不在常规功能迭代中顺带删表。
