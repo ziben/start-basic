@@ -22,13 +22,21 @@ const knownFlags = new Map<string, ParsedHealthMetricFlag>([
   ['H', 'HIGH'],
   ['正常', 'NORMAL'],
   ['阴性', 'NORMAL'],
+  ['阴性(-)', 'NORMAL'],
   ['阳性', 'ABNORMAL'],
+  ['阳性(+)', 'ABNORMAL'],
+  ['弱阳性', 'ABNORMAL'],
+  ['±', 'ABNORMAL'],
+  ['+-', 'ABNORMAL'],
+  ['+', 'ABNORMAL'],
+  ['++', 'ABNORMAL'],
+  ['+++', 'ABNORMAL'],
   ['异常', 'ABNORMAL'],
 ])
 
 const ignoredLinePattern = /^(项目|指标|名称|参考范围|单位|结果|检验|报告|姓名|性别|年龄|科室|医生|样本)/i
-const valueTokenPattern = /^([<>≤≥]?\s*-?\d+(?:\.\d+)?|阴性|阳性|未见异常|正常|异常)$/
-const valuePattern = /^(.+?)\s+([<>≤≥]?\s*-?\d+(?:\.\d+)?|阴性|阳性|未见异常|正常|异常)\s*(.*)$/
+const valueTokenPattern = /^([<>≤≥]?\s*-?\d+(?:\.\d+)?|阴性\(-\)|阴性|弱阳性|阳性\(\+\)|阳性|未见异常|正常|异常|±|\+-|\+{1,3})$/
+const valuePattern = /^(.+?)\s+([<>≤≥]?\s*-?\d+(?:\.\d+)?|阴性\(-\)|阴性|弱阳性|阳性\(\+\)|阳性|未见异常|正常|异常|±|\+-|\+{1,3})\s*(.*)$/
 const rangePattern = /^[<>≤≥]?\s*-?\d+(?:\.\d+)?\s*(?:[-~—至]\s*[<>≤≥]?\s*-?\d+(?:\.\d+)?)$/
 const minMaxRangePattern = /^(-?\d+(?:\.\d+)?)\s*[-~—至]\s*(-?\d+(?:\.\d+)?)$/
 const upperBoundRangePattern = /^(<|<=|≤)\s*(-?\d+(?:\.\d+)?)$/

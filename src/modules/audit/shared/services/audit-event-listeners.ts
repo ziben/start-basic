@@ -91,6 +91,69 @@ export function registerAuditEventListeners(
         },
       })
     }),
+    eventBus.on('health.report.created', async (payload) => {
+      await writeAudit({
+        actorUserId: payload.userId,
+        action: 'health.report.created',
+        targetType: 'healthReport',
+        targetId: payload.reportId,
+        success: true,
+        message: `创建体检报告: ${payload.title} (${payload.metricCount} 项指标)`,
+        meta: {
+          title: payload.title,
+          metricCount: payload.metricCount,
+          createdAt: payload.createdAt.toISOString(),
+        },
+      })
+    }),
+    eventBus.on('health.report.deleted', async (payload) => {
+      await writeAudit({
+        actorUserId: payload.userId,
+        action: 'health.report.deleted',
+        targetType: 'healthReport',
+        targetId: payload.reportId,
+        success: true,
+        message: `移入回收站: ${payload.title}`,
+        meta: {
+          title: payload.title,
+          deletedAt: payload.deletedAt.toISOString(),
+        },
+      })
+    }),
+    eventBus.on('health.metric.updated', async (payload) => {
+      await writeAudit({
+        actorUserId: payload.userId,
+        action: 'health.metric.updated',
+        targetType: 'healthMetricResult',
+        targetId: payload.metricId,
+        success: true,
+        message: `修正体检指标 ${payload.rawName}: ${payload.previousValue} -> ${payload.nextValue}`,
+        meta: {
+          reportId: payload.reportId,
+          rawName: payload.rawName,
+          previousValue: payload.previousValue,
+          nextValue: payload.nextValue,
+          updatedAt: payload.updatedAt.toISOString(),
+        },
+      })
+    }),
+    eventBus.on('health.catalog.merged', async (payload) => {
+      await writeAudit({
+        actorUserId: payload.userId,
+        action: 'health.catalog.merged',
+        targetType: 'healthMetricCatalog',
+        targetId: payload.targetCode,
+        success: true,
+        message: `归并指标至 ${payload.targetName} (${payload.mergedCount} 条记录)`,
+        meta: {
+          sourceCatalogId: payload.sourceCatalogId,
+          targetCode: payload.targetCode,
+          targetName: payload.targetName,
+          mergedCount: payload.mergedCount,
+          mergedAt: payload.mergedAt.toISOString(),
+        },
+      })
+    }),
   ]
 
   return () => {

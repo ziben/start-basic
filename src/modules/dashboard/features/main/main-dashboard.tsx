@@ -1,7 +1,7 @@
 import { Suspense, lazy } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Activity, AlertCircle, BookOpen, Download, FileText, RefreshCw, Users } from 'lucide-react'
+import { Activity, AlertCircle, BookOpen, CalendarClock, Download, FileText, RefreshCw, Users } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -174,6 +174,48 @@ export default function Dashboard() {
                 </CardContent>
               </Card>
             </div>
+
+            <Card>
+              <CardHeader className='flex flex-row items-center justify-between'>
+                <div>
+                  <CardTitle className='flex items-center text-base'>
+                    <CalendarClock className='mr-2 h-4 w-4' />
+                    家庭健康复查提醒
+                  </CardTitle>
+                  <CardDescription>近 30 天内到期及已逾期的随访计划</CardDescription>
+                </div>
+                <Button asChild variant='ghost' size='sm'>
+                  <Link to='/health/persons'>人员档案</Link>
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {!summary.upcomingFollowUps || summary.upcomingFollowUps.length === 0 ? (
+                  <p className='py-4 text-center text-sm text-muted-foreground'>近期暂无待办复查计划</p>
+                ) : (
+                  <div className='divide-y'>
+                    {summary.upcomingFollowUps.map((item) => (
+                      <div key={item.id} className='flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm'>
+                        <div>
+                          <Link
+                            to='/health/persons/$personId'
+                            params={{ personId: item.personId }}
+                            className='font-medium hover:underline'
+                          >
+                            {item.personName} · {item.title}
+                          </Link>
+                          <div className='text-xs text-muted-foreground'>
+                            计划日期：{new Date(item.dueDate).toLocaleDateString('zh-CN')}
+                          </div>
+                        </div>
+                        <Badge variant={item.isOverdue ? 'destructive' : 'outline'}>
+                          {item.isOverdue ? `已逾期 ${Math.abs(item.daysUntilDue)} 天` : `${item.daysUntilDue} 天后到期`}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
           </TabsContent>
 
           <TabsContent value='analytics' className='space-y-4'>

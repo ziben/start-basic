@@ -75,7 +75,8 @@ describe('health report list controls', () => {
     const user = userEvent.setup()
     render(<HealthReportsPage />)
     await user.click(screen.getByRole('button', { name: '下一页' }))
-    await user.selectOptions(screen.getByRole('combobox', { name: '人员' }), 'person-1')
+    await user.click(screen.getByRole('combobox', { name: '人员' }))
+    await user.click(await screen.findByRole('option', { name: '本人' }))
     expect(mocks.reportsQuery).toHaveBeenLastCalledWith({
       page: 1,
       pageSize: 10,
@@ -83,14 +84,16 @@ describe('health report list controls', () => {
       personId: 'person-1',
     })
     await user.click(screen.getByRole('button', { name: '下一页' }))
-    await user.selectOptions(screen.getByRole('combobox', { name: '每页' }), '20')
+    await user.click(screen.getByRole('combobox', { name: '每页' }))
+    await user.click(await screen.findByRole('option', { name: '20 条' }))
     expect(mocks.reportsQuery).toHaveBeenLastCalledWith({
       page: 1,
       pageSize: 20,
       filter: '',
       personId: 'person-1',
     })
-    await user.selectOptions(screen.getByRole('combobox', { name: '人员' }), '')
+    await user.click(screen.getByRole('combobox', { name: '人员' }))
+    await user.click(await screen.findByRole('option', { name: '全部人员' }))
     expect(mocks.reportsQuery).toHaveBeenLastCalledWith({
       page: 1,
       pageSize: 20,

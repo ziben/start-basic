@@ -13,57 +13,108 @@ enum HealthMetricFlag {
   UNKNOWN
 }
 
+enum HealthReportType {
+  ANNUAL_EXAM
+  OUTPATIENT_LAB
+  IMAGING
+}
+
+enum HealthFindingSeverity {
+  NORMAL
+  WATCH
+  FOLLOW_UP
+  URGENT
+}
+
+enum HealthMedicationStatus {
+  ACTIVE
+  PAUSED
+  STOPPED
+}
+
+enum HealthVitalType {
+  BLOOD_PRESSURE
+  BLOOD_GLUCOSE
+  WEIGHT
+  HEART_RATE
+  SPO2
+}
+
+enum HealthFollowUpStatus {
+  PENDING
+  COMPLETED
+  DISMISSED
+}
+
 model HealthPerson {
-  id            String         @id @default(cuid())
-  ownerUserId   String
-  ownerUser     User           @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
-  name          String
-  gender        String?
-  birthDate     DateTime?
-  relationLabel String?
-  note          String?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  reports       HealthReport[]
+  id                String                @id @default(cuid())
+  ownerUserId       String
+  ownerUser         User                  @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  name              String
+  gender            String?
+  birthDate         DateTime?
+  relationLabel     String?
+  heightCm          Float?
+  bloodType         String?
+  allergies         Json?
+  chronicConditions Json?
+  note              String?
+  deletedAt         DateTime?
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+  reports           HealthReport[]
+  findings          HealthReportFinding[]
+  medications       HealthMedication[]
+  vitalLogs         HealthVitalLog[]
+  followUps         HealthFollowUp[]
 
   @@index([ownerUserId])
   @@index([ownerUserId, name])
+  @@index([ownerUserId, deletedAt])
   @@map("health_person")
 }
 
 model HealthReport {
-  id             String             @id @default(cuid())
-  userId         String
-  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  personId       String?
-  person         HealthPerson?      @relation(fields: [personId], references: [id], onDelete: SetNull)
-  title          String
-  examDate       DateTime?
-  sourceFileName String?
-  ocrText        String
-  status         HealthReportStatus @default(DRAFT)
-  parseError     String?
-  createdAt      DateTime           @default(now())
-  updatedAt      DateTime           @updatedAt
-  metrics        HealthMetricResult[]
+  id                 String                @id @default(cuid())
+  userId             String
+  user               User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  personId           String?
+  person             HealthPerson?         @relation(fields: [personId], references: [id], onDelete: SetNull)
+  title              String
+  examDate           DateTime?
+  institution        String?
+  reportType         HealthReportType      @default(ANNUAL_EXAM)
+  summaryText        String?
+  sourceFileName     String?
+  ocrText            String
+  status             HealthReportStatus    @default(DRAFT)
+  parseError         String?
+  deletedAt          DateTime?
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+  metrics            HealthMetricResult[]
+  findings           HealthReportFinding[]
+  followUps          HealthFollowUp[]      @relation("FollowUpSourceReport")
+  completedFollowUps HealthFollowUp[]      @relation("FollowUpCompletedReport")
 
   @@index([userId])
   @@index([personId])
   @@index([userId, createdAt])
+  @@index([userId, deletedAt])
   @@index([examDate])
   @@index([createdAt])
   @@map("health_report")
 }
 
 model HealthMetricCatalog {
-  id           String                @id @default(cuid())
-  code         String                @unique
-  name         String
-  category     String?
-  defaultUnit  String?
-  aliases      Json?
-  createdAt    DateTime              @default(now())
-  updatedAt    DateTime              @updatedAt
+  id            String               @id @default(cuid())
+  code          String               @unique
+  name          String
+  category      String?
+  defaultUnit   String?
+  aliases       Json?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
   metricResults HealthMetricResult[]
 
   @@index([name])
@@ -71,9 +122,9 @@ model HealthMetricCatalog {
 }
 
 model HealthMetricResult {
-  id             String              @id @default(cuid())
+  id             String               @id @default(cuid())
   reportId       String
-  report         HealthReport        @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  report         HealthReport         @relation(fields: [reportId], references: [id], onDelete: Cascade)
   metricId       String?
   metric         HealthMetricCatalog? @relation(fields: [metricId], references: [id], onDelete: SetNull)
   rawName        String
@@ -81,13 +132,95 @@ model HealthMetricResult {
   numericValue   Float?
   unit           String?
   referenceRange String?
-  flag           HealthMetricFlag    @default(UNKNOWN)
+  flag           HealthMetricFlag     @default(UNKNOWN)
   rawLine        String
-  orderIndex     Int                 @default(0)
-  createdAt      DateTime            @default(now())
+  orderIndex     Int                  @default(0)
+  createdAt      DateTime             @default(now())
 
   @@index([reportId])
   @@index([metricId])
   @@index([rawName])
   @@map("health_metric_result")
+}
+
+model HealthReportFinding {
+  id             String                @id @default(cuid())
+  reportId       String
+  report         HealthReport          @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  personId       String?
+  person         HealthPerson?         @relation(fields: [personId], references: [id], onDelete: SetNull)
+  bodyPart       String
+  title          String
+  detail         String
+  severity       HealthFindingSeverity @default(WATCH)
+  followUpMonths Int?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  followUps      HealthFollowUp[]
+
+  @@index([reportId])
+  @@index([personId])
+  @@index([severity])
+  @@map("health_report_finding")
+}
+
+model HealthMedication {
+  id        String                 @id @default(cuid())
+  personId  String
+  person    HealthPerson           @relation(fields: [personId], references: [id], onDelete: Cascade)
+  name      String
+  dosage    String?
+  frequency String?
+  purpose   String?
+  startDate DateTime
+  endDate   DateTime?
+  status    HealthMedicationStatus @default(ACTIVE)
+  note      String?
+  createdAt DateTime               @default(now())
+  updatedAt DateTime               @updatedAt
+
+  @@index([personId, status])
+  @@index([personId, startDate])
+  @@map("health_medication")
+}
+
+model HealthVitalLog {
+  id             String          @id @default(cuid())
+  personId       String
+  person         HealthPerson    @relation(fields: [personId], references: [id], onDelete: Cascade)
+  type           HealthVitalType
+  measuredAt     DateTime
+  context        String?
+  valuePrimary   Float
+  valueSecondary Float?
+  heartRate      Int?
+  unit           String
+  note           String?
+  createdAt      DateTime        @default(now())
+
+  @@index([personId, type, measuredAt])
+  @@index([personId, measuredAt])
+  @@map("health_vital_log")
+}
+
+model HealthFollowUp {
+  id                String               @id @default(cuid())
+  personId          String
+  person            HealthPerson         @relation(fields: [personId], references: [id], onDelete: Cascade)
+  reportId          String?
+  report            HealthReport?        @relation("FollowUpSourceReport", fields: [reportId], references: [id], onDelete: SetNull)
+  findingId         String?
+  finding           HealthReportFinding? @relation(fields: [findingId], references: [id], onDelete: SetNull)
+  title             String
+  dueDate           DateTime
+  status            HealthFollowUpStatus @default(PENDING)
+  completedReportId String?
+  completedReport   HealthReport?        @relation("FollowUpCompletedReport", fields: [completedReportId], references: [id], onDelete: SetNull)
+  note              String?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  @@index([personId, status, dueDate])
+  @@index([status, dueDate])
+  @@map("health_follow_up")
 }

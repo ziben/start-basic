@@ -32,6 +32,21 @@ describe('parseHealthReportText', () => {
     expect(metrics[1]).toMatchObject({ rawName: '幽门螺杆菌', valueText: '阳性', flag: 'ABNORMAL' })
   })
 
+  it('supports semi-quantitative results and multiplication unit notation', () => {
+    const metrics = parseHealthReportText(`
+      尿隐血 ± 阴性
+      尿白细胞 ++ 阴性
+      尿糖 弱阳性 阴性
+      白细胞 5.8 ×10^9/L 3.5-9.5 正常
+    `)
+
+    expect(metrics).toHaveLength(4)
+    expect(metrics[0]).toMatchObject({ rawName: '尿隐血', valueText: '±', flag: 'ABNORMAL' })
+    expect(metrics[1]).toMatchObject({ rawName: '尿白细胞', valueText: '++', flag: 'ABNORMAL' })
+    expect(metrics[2]).toMatchObject({ rawName: '尿糖', valueText: '弱阳性', flag: 'ABNORMAL' })
+    expect(metrics[3]).toMatchObject({ rawName: '白细胞', unit: '×10^9/L', flag: 'NORMAL' })
+  })
+
   it('parses CSV and TSV lines and infers flags from reference ranges', () => {
     const metrics = parseHealthReportText(`
       项目,结果,单位,参考范围

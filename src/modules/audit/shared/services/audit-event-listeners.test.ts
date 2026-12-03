@@ -43,8 +43,24 @@ describe('audit event listeners', () => {
       enabledConfigCount: 5,
       emittedAt: new Date('2026-01-01T00:04:00.000Z'),
     })
+    await bus.emit('health.report.created', {
+      reportId: 'rep_1',
+      userId: 'user_1',
+      title: '2026 年度体检',
+      metricCount: 12,
+      createdAt: new Date('2026-01-01T00:05:00.000Z'),
+    })
+    await bus.emit('health.metric.updated', {
+      reportId: 'rep_1',
+      metricId: 'met_1',
+      userId: 'user_1',
+      rawName: '空腹血糖',
+      previousValue: '5.0',
+      nextValue: '6.2',
+      updatedAt: new Date('2026-01-01T00:06:00.000Z'),
+    })
 
-    expect(writeAudit).toHaveBeenCalledTimes(5)
+    expect(writeAudit).toHaveBeenCalledTimes(7)
     expect(writeAudit).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({
@@ -92,6 +108,26 @@ describe('audit event listeners', () => {
         action: 'config.runtime.updated',
         targetType: 'systemConfig',
         targetId: null,
+        success: true,
+      })
+    )
+    expect(writeAudit).toHaveBeenNthCalledWith(
+      6,
+      expect.objectContaining({
+        actorUserId: 'user_1',
+        action: 'health.report.created',
+        targetType: 'healthReport',
+        targetId: 'rep_1',
+        success: true,
+      })
+    )
+    expect(writeAudit).toHaveBeenNthCalledWith(
+      7,
+      expect.objectContaining({
+        actorUserId: 'user_1',
+        action: 'health.metric.updated',
+        targetType: 'healthMetricResult',
+        targetId: 'met_1',
         success: true,
       })
     )

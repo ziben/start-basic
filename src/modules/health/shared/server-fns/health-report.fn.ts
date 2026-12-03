@@ -2,10 +2,15 @@ import { z } from 'zod'
 import { createServerFn } from '@tanstack/react-start'
 import { requireUser } from '~/modules/auth/shared/lib/require-auth'
 
+const ReportTypeEnum = z.enum(['ANNUAL_EXAM', 'OUTPATIENT_LAB', 'IMAGING'])
+
 const CreateHealthReportSchema = z.object({
   title: z.string().trim().min(1, '报告标题不能为空').max(200, '报告标题过长'),
   personId: z.string().trim().min(1, '请选择健康档案人员'),
   examDate: z.string().optional(),
+  institution: z.string().trim().max(120).optional(),
+  reportType: ReportTypeEnum.optional(),
+  summaryText: z.string().trim().max(4000).optional(),
   sourceFileName: z.string().max(255).optional(),
   ocrText: z.string().trim().min(1, 'OCR 文本不能为空').max(20000, 'OCR 文本过长，请分批录入'),
 })
@@ -15,10 +20,34 @@ const UpdateHealthReportSchema = z.object({
   title: z.string().trim().min(1, '报告标题不能为空').max(200, '报告标题过长').optional(),
   personId: z.string().trim().min(1).nullable().optional(),
   examDate: z.string().nullable().optional(),
+  institution: z.string().trim().max(120).nullable().optional(),
+  reportType: ReportTypeEnum.optional(),
+  summaryText: z.string().trim().max(4000).nullable().optional(),
 })
 
 const DeleteHealthReportSchema = z.object({
   reportId: z.string().trim().min(1),
+})
+
+const RestoreHealthReportSchema = z.object({
+  reportId: z.string().trim().min(1),
+})
+
+const ListDeletedHealthReportsSchema = z.object({}).strict()
+const ListHealthCatalogSchema = z.object({}).strict()
+
+const MergeHealthCatalogSchema = z.object({
+  sourceCatalogId: z.string().trim().min(1),
+  targetCode: z.string().trim().min(1),
+})
+
+const AddHealthMetricSchema = z.object({
+  reportId: z.string().trim().min(1),
+  rawName: z.string().trim().min(1, '指标名称不能为空').max(80),
+  valueText: z.string().trim().min(1, '指标结果不能为空').max(64),
+  unit: z.string().trim().max(40).nullable().optional(),
+  referenceRange: z.string().trim().max(80).nullable().optional(),
+  flag: z.enum(['LOW', 'NORMAL', 'HIGH', 'ABNORMAL', 'UNKNOWN']).optional(),
 })
 
 const UpdateHealthMetricSchema = z.object({
@@ -28,6 +57,11 @@ const UpdateHealthMetricSchema = z.object({
   unit: z.string().trim().max(40).nullable().optional(),
   referenceRange: z.string().trim().max(80).nullable().optional(),
   flag: z.enum(['LOW', 'NORMAL', 'HIGH', 'ABNORMAL', 'UNKNOWN']).optional(),
+})
+
+const DeleteHealthMetricSchema = z.object({
+  reportId: z.string().trim().min(1),
+  metricId: z.string().trim().min(1),
 })
 
 const ExtractHealthFileTextSchema = z.object({
@@ -92,6 +126,31 @@ export const deleteHealthReportFn = createServerFn({ method: 'POST' })
     return HealthReportService.deleteForUser(userId, data.reportId)
   })
 
+export const listDeletedHealthReportsFn = createServerFn({ method: 'GET' })
+  .validator(ListDeletedHealthReportsSchema.optional().default({}))
+  .handler(async () => {
+    const userId = await requireUserId()
+    const { HealthReportService } = await import('../services/health-report.service')
+    return HealthReportService.listDeletedForUser(userId)
+  })
+
+export const restoreHealthReportFn = createServerFn({ method: 'POST' })
+  .validator((data: z.infer<typeof RestoreHealthReportSchema>) => RestoreHealthReportSchema.parse(data))
+  .handler(async ({ data }) => {
+    const userId = await requireUserId()
+    const { HealthReportService } = await import('../services/health-report.service')
+    return HealthReportService.restoreForUser(userId, data.reportId)
+  })
+
+export const addHealthMetricFn = createServerFn({ method: 'POST' })
+  .validator((data: z.infer<typeof AddHealthMetricSchema>) => AddHealthMetricSchema.parse(data))
+  .handler(async ({ data }) => {
+    const userId = await requireUserId()
+    const { HealthReportService } = await import('../services/health-report.service')
+    const { reportId, ...metricInput } = data
+    return HealthReportService.addMetricForUser(userId, reportId, metricInput)
+  })
+
 export const updateHealthMetricFn = createServerFn({ method: 'POST' })
   .validator((data: z.infer<typeof UpdateHealthMetricSchema>) => UpdateHealthMetricSchema.parse(data))
   .handler(async ({ data }) => {
@@ -99,6 +158,30 @@ export const updateHealthMetricFn = createServerFn({ method: 'POST' })
     const { HealthReportService } = await import('../services/health-report.service')
     const { reportId, metricId, ...patch } = data
     return HealthReportService.updateMetricForUser(userId, reportId, metricId, patch)
+  })
+
+export const deleteHealthMetricFn = createServerFn({ method: 'POST' })
+  .validator((data: z.infer<typeof DeleteHealthMetricSchema>) => DeleteHealthMetricSchema.parse(data))
+  .handler(async ({ data }) => {
+    const userId = await requireUserId()
+    const { HealthReportService } = await import('../services/health-report.service')
+    return HealthReportService.deleteMetricForUser(userId, data.reportId, data.metricId)
+  })
+
+export const listHealthCatalogFn = createServerFn({ method: 'GET' })
+  .validator(ListHealthCatalogSchema.optional().default({}))
+  .handler(async () => {
+    const userId = await requireUserId()
+    const { HealthCatalogService } = await import('../services/health-catalog.service')
+    return HealthCatalogService.listForUser(userId)
+  })
+
+export const mergeHealthCatalogFn = createServerFn({ method: 'POST' })
+  .validator((data: z.infer<typeof MergeHealthCatalogSchema>) => MergeHealthCatalogSchema.parse(data))
+  .handler(async ({ data }) => {
+    const userId = await requireUserId()
+    const { HealthCatalogService } = await import('../services/health-catalog.service')
+    return HealthCatalogService.mergeMetricForUser(userId, data)
   })
 
 export const extractHealthFileTextFn = createServerFn({ method: 'POST' })

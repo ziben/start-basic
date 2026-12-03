@@ -5,8 +5,11 @@ import { loadLocalEnv } from '~/infrastructure/env/load-local-env'
 import { flushLogs } from '~/modules/audit/shared/services/server-log-writer'
 import { getAuth } from '~/modules/auth/shared/lib/auth'
 import { getDefaultNavigationRoleNames, getRoleNameById } from '~/modules/auth/shared/services/role.service'
+import { HealthCareService } from '~/modules/health/shared/services/health-care.service'
+import { HealthCatalogService } from '~/modules/health/shared/services/health-catalog.service'
 import { HealthPersonService } from '~/modules/health/shared/services/health-person.service'
 import { HealthReportService } from '~/modules/health/shared/services/health-report.service'
+import { getMainDashboardSummary } from '~/shared/services/dashboard.service'
 import { UserPreferenceService } from '~/modules/identity/preferences/services/user-preference.service'
 import { UserService } from '~/modules/identity/users/services/user.service'
 import { moduleRegistry } from '~/modules'
@@ -32,6 +35,7 @@ describe.runIf(shouldRunDbIntegration)('PostgreSQL integration smoke suite', () 
   const createdOrderIds = new Set<string>()
   const createdConfigIds = new Set<string>()
   const createdHealthPersonIds = new Set<string>()
+  const createdHealthCatalogIds = new Set<string>()
   const createdBankIds = new Set<string>()
 
   let originalHealthFlagConfig:
@@ -65,6 +69,11 @@ describe.runIf(shouldRunDbIntegration)('PostgreSQL integration smoke suite', () 
     }
     if (createdHealthPersonIds.size > 0) {
       await db.healthPerson.deleteMany({ where: { id: { in: [...createdHealthPersonIds] } } }).catch(() => undefined)
+    }
+    if (createdHealthCatalogIds.size > 0) {
+      await db.healthMetricCatalog
+        .deleteMany({ where: { id: { in: [...createdHealthCatalogIds] } } })
+        .catch(() => undefined)
     }
     if (createdOrderIds.size > 0) {
       await db.paymentOrder.deleteMany({ where: { id: { in: [...createdOrderIds] } } }).catch(() => undefined)
@@ -475,5 +484,247 @@ describe.runIf(shouldRunDbIntegration)('PostgreSQL integration smoke suite', () 
     await HealthReportService.deleteForUser(userId, report2.id)
     await HealthPersonService.deleteForUser(userId, person.id)
     createdHealthPersonIds.delete(person.id)
+  })
+
+  it('aligns synonyms, converts units across reports, merges catalogs per user, and supports soft-delete restore', async () => {
+    const db = await getDb()
+    const userId = `m1_health_user_${runId}`
+    const otherUserId = `m1_health_other_${runId}`
+    createdUserIds.add(userId)
+    createdUserIds.add(otherUserId)
+
+    await db.user.createMany({
+      data: [
+        { id: userId, name: `M1 User ${runId}`, email: `m1-${runId}@example.com` },
+        { id: otherUserId, name: `M1 Other ${runId}`, email: `m1-other-${runId}@example.com` },
+      ],
+    })
+
+    const person = await HealthPersonService.createForUser(userId, {
+      name: `M1成员-${runId}`,
+      relationLabel: '本人',
+    })
+    createdHealthPersonIds.add(person.id)
+
+    const report1 = await HealthReportService.createFromManualText(userId, {
+      title: `2025体检-${runId}`,
+      personId: person.id,
+      examDate: '2025-05-01',
+      ocrText: '空腹血糖,5.1,mmol/L,3.9-6.1,正常\n谷丙转氨酶,35,U/L,0-40,正常',
+    })
+    const report2 = await HealthReportService.createFromManualText(userId, {
+      title: `2026体检-${runId}`,
+      personId: person.id,
+      examDate: '2026-05-01',
+      ocrText: 'GLU,108.1092,mg/dL,70-110,偏高\nALT,58,U/L,0-40,偏高',
+    })
+
+    const detail2 = await HealthReportService.getByIdForUser(report2.id, userId)
+    expect(detail2.previousReport?.id).toBe(report1.id)
+
+    const compared = await HealthReportService.compareForUser(userId, {
+      leftReportId: report1.id,
+      rightReportId: report2.id,
+    })
+    expect(compared.summary).toMatchObject({
+      total: 2,
+      newAbnormal: 2,
+      persistentAbnormal: 0,
+      resolved: 0,
+    })
+    expect(compared.metrics.find((m) => m.code === 'fpg')).toMatchObject({
+      comparable: true,
+      unitConverted: true,
+      comparisonUnit: 'mmol/L',
+    })
+    expect(compared.metrics.find((m) => m.code === 'alt')).toMatchObject({
+      comparable: true,
+      changeStatus: 'NEW_ABNORMAL',
+    })
+
+    const trend = await HealthReportService.getMetricTrendForUser(userId, {
+      personId: person.id,
+      metricCode: 'fpg',
+    })
+    expect(trend.referenceBand).toEqual({ min: 70, max: 110, unit: 'mg/dL' })
+    expect(trend.points).toHaveLength(2)
+    expect(trend.points[0]?.unitConverted).toBe(true)
+    expect(trend.points[0]?.normalizedValue).toBeCloseTo(91.8928, 2)
+
+    const customName = `自定义归并项_${runId}`
+    const addedMetric = await HealthReportService.addMetricForUser(userId, report2.id, {
+      rawName: customName,
+      valueText: '12.5',
+      unit: 'U/L',
+      referenceRange: '0-20',
+    })
+    expect(addedMetric.metricId).toBeTruthy()
+    if (addedMetric.metricId) {
+      createdHealthCatalogIds.add(addedMetric.metricId)
+    }
+
+    const otherPerson = await HealthPersonService.createForUser(otherUserId, { name: `他人-${runId}` })
+    createdHealthPersonIds.add(otherPerson.id)
+    const otherReport = await HealthReportService.createFromManualText(otherUserId, {
+      title: `他人体检-${runId}`,
+      personId: otherPerson.id,
+      examDate: '2026-05-02',
+      ocrText: `${customName},14.0,U/L,0-20,正常`,
+    })
+
+    const tempTargetCode = `smoke_target_${runId}`
+    const tempTargetCatalog = await db.healthMetricCatalog.create({
+      data: {
+        code: tempTargetCode,
+        name: `临时标准目标-${runId}`,
+        category: '肝功能',
+        defaultUnit: 'U/L',
+        aliases: [`临时标准目标-${runId}`],
+      },
+    })
+    createdHealthCatalogIds.add(tempTargetCatalog.id)
+
+    const userCatalog = await HealthCatalogService.listForUser(userId)
+    expect(userCatalog.items.some((item) => item.id === addedMetric.metricId)).toBe(true)
+
+    const mergeRes = await HealthCatalogService.mergeMetricForUser(userId, {
+      sourceCatalogId: addedMetric.metricId!,
+      targetCode: tempTargetCode,
+    })
+    expect(mergeRes.mergedCount).toBe(1)
+
+    const otherMetricAfterMerge = await db.healthMetricResult.findUnique({
+      where: { id: otherReport.metrics[0]!.id },
+      select: { metricId: true },
+    })
+    expect(otherMetricAfterMerge?.metricId).toBe(addedMetric.metricId)
+
+    await HealthReportService.deleteMetricForUser(userId, report2.id, addedMetric.id)
+    const detailAfterDeleteMetric = await HealthReportService.getByIdForUser(report2.id, userId)
+    expect(detailAfterDeleteMetric.metrics.some((m) => m.id === addedMetric.id)).toBe(false)
+
+    await HealthReportService.deleteForUser(userId, report2.id)
+    const activeReports = await HealthReportService.listForUser(userId, { personId: person.id })
+    expect(activeReports.items.some((r) => r.id === report2.id)).toBe(false)
+    const deletedReports = await HealthReportService.listDeletedForUser(userId)
+    expect(deletedReports.some((r) => r.id === report2.id)).toBe(true)
+
+    await HealthReportService.restoreForUser(userId, report2.id)
+    const restoredReports = await HealthReportService.listForUser(userId, { personId: person.id })
+    expect(restoredReports.items.some((r) => r.id === report2.id)).toBe(true)
+
+    await HealthPersonService.deleteForUser(userId, person.id)
+    expect((await HealthPersonService.listForUser(userId)).some((p) => p.id === person.id)).toBe(false)
+    expect((await HealthPersonService.listDeletedForUser(userId)).some((p) => p.id === person.id)).toBe(true)
+    await HealthPersonService.restoreForUser(userId, person.id)
+    expect((await HealthPersonService.listForUser(userId)).some((p) => p.id === person.id)).toBe(true)
+  })
+
+  it('persists M2-M4 person profile, findings, medications, vitals, follow-ups, dashboard reminders, and health audits', async () => {
+    const db = await getDb()
+    const userId = `m2_m4_user_${runId}`
+    createdUserIds.add(userId)
+
+    await db.user.create({
+      data: {
+        id: userId,
+        name: `M2M4 User ${runId}`,
+        email: `m2m4-${runId}@example.com`,
+      },
+    })
+
+    const person = await HealthPersonService.createForUser(userId, {
+      name: `父亲-${runId}`,
+      gender: '男',
+      birthDate: '1962-03-15',
+      relationLabel: '父亲',
+      heightCm: 170,
+      bloodType: 'A',
+      allergies: ['青霉素'],
+      chronicConditions: ['高血压'],
+    })
+    createdHealthPersonIds.add(person.id)
+
+    const report = await HealthReportService.createFromManualText(userId, {
+      title: `2026门诊-${runId}`,
+      personId: person.id,
+      examDate: '2026-05-01',
+      institution: '协和医院',
+      reportType: 'OUTPATIENT_LAB',
+      summaryText: '建议低盐饮食，半年后复查甲状腺',
+      ocrText: '空腹血糖,6.8,mmol/L,3.9-6.1,偏高',
+    })
+
+    const finding = await HealthReportService.addFindingForUser(userId, report.id, {
+      bodyPart: '甲状腺',
+      title: '右叶结节',
+      detail: 'TI-RADS 3类',
+      severity: 'FOLLOW_UP',
+      followUpMonths: 6,
+    })
+
+    const med = await HealthCareService.createMedicationForUser(userId, {
+      personId: person.id,
+      name: '氨氯地平',
+      dosage: '5mg',
+      frequency: '每日一次',
+      purpose: '降压',
+      startDate: '2026-05-01',
+    })
+
+    await HealthCareService.createVitalForUser(userId, {
+      personId: person.id,
+      type: 'BLOOD_PRESSURE',
+      context: '晨起',
+      valuePrimary: 132,
+      valueSecondary: 84,
+      heartRate: 72,
+    })
+    await HealthCareService.createVitalForUser(userId, {
+      personId: person.id,
+      type: 'WEIGHT',
+      valuePrimary: 70,
+    })
+
+    const dueDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    const followUp = await HealthCareService.createFollowUpForUser(userId, {
+      personId: person.id,
+      reportId: report.id,
+      findingId: finding.id,
+      title: `复查甲状腺-${runId}`,
+      dueDate,
+    })
+
+    const profile = await HealthPersonService.getProfileForUser(userId, person.id)
+    expect(profile.person.bmi).toBe(24.2)
+    expect(profile.person.allergies).toEqual(['青霉素'])
+    expect(profile.findings).toHaveLength(1)
+    expect(profile.medications).toHaveLength(1)
+    expect(profile.vitalLogs).toHaveLength(2)
+    expect(profile.followUps).toHaveLength(1)
+
+    const trend = await HealthReportService.getMetricTrendForUser(userId, {
+      personId: person.id,
+      metricCode: 'fpg',
+    })
+    expect(trend.medicationEvents).toHaveLength(1)
+    expect(trend.medicationEvents[0]?.id).toBe(med.id)
+
+    const dashboard = await getMainDashboardSummary(userId)
+    expect(dashboard.upcomingFollowUps?.some((item) => item.id === followUp.id)).toBe(true)
+
+    await HealthCareService.updateFollowUpStatusForUser(userId, followUp.id, { status: 'COMPLETED' })
+    await HealthReportService.deleteFindingForUser(userId, report.id, finding.id)
+
+    await flushLogs()
+    const healthAudit = await db.auditLog.findFirst({
+      where: {
+        actorUserId: userId,
+        action: 'health.report.created',
+        targetId: report.id,
+        createdAt: { gte: testStartTime },
+      },
+    })
+    expect(healthAudit).not.toBeNull()
   })
 })

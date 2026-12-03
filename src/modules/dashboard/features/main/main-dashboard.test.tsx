@@ -69,6 +69,17 @@ beforeEach(() => {
         createdAt: '2026-11-21T00:00:00.000Z',
       },
     ],
+    upcomingFollowUps: [
+      {
+        id: 'fu-1',
+        personId: 'person-1',
+        personName: '父亲',
+        title: '复查甲状腺超声',
+        dueDate: '2026-12-15T00:00:00.000Z',
+        isOverdue: false,
+        daysUntilDue: 12,
+      },
+    ],
   }
 })
 
@@ -81,6 +92,8 @@ describe('MainDashboard', () => {
     expect(screen.getByText('42')).toBeInTheDocument()
     expect(screen.getByText('2026 年度体检')).toBeInTheDocument()
     expect(screen.getByText('2 项异常')).toBeInTheDocument()
+    expect(screen.getByText('家庭健康复查提醒')).toBeInTheDocument()
+    expect(screen.getByText('父亲 · 复查甲状腺超声')).toBeInTheDocument()
 
     await user.click(screen.getByRole('tab', { name: '趋势分析' }))
     expect(screen.getByText('异常指标占比')).toBeInTheDocument()

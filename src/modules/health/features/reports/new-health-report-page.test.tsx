@@ -34,7 +34,8 @@ beforeEach(() => {
 })
 
 async function fillForm(user: ReturnType<typeof userEvent.setup>) {
-  await user.selectOptions(screen.getByLabelText('健康档案人员'), 'person-1')
+  await user.click(screen.getByRole('combobox', { name: '健康档案人员' }))
+  await user.click(await screen.findByRole('option', { name: '本人' }))
   await user.type(screen.getByLabelText('OCR 文本'), '白细胞 6.21 10^9/L 3.5-9.5 正常')
 }
 
@@ -107,7 +108,7 @@ describe('新建体检识别的预览确认流程', () => {
 
     const textarea = screen.getByLabelText('OCR 文本') as HTMLTextAreaElement
     expect(textarea.value).toContain('白细胞')
-    expect(screen.getByLabelText('健康档案人员')).toHaveValue('person-1')
+    expect(screen.getByRole('combobox', { name: '健康档案人员' })).toHaveTextContent('本人')
     expect(screen.getByRole('button', { name: '解析预览' })).toBeEnabled()
   })
 })

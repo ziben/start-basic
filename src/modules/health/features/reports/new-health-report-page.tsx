@@ -1,19 +1,23 @@
 import { FormEvent, useRef, useState, type ChangeEvent, type ReactElement } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { ClipboardList, Loader2, Upload } from 'lucide-react'
+import { ClipboardList, Loader2, ShieldAlert, ShieldCheck, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { AppHeaderMain } from '~/components/layout/app-header-main'
+import { Alert, AlertDescription, AlertTitle } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/components/ui/select'
 import { Textarea } from '~/components/ui/textarea'
 import { useCreateHealthPerson, useHealthPersonsQuery } from '../../shared/hooks/use-health-persons'
 import {
   useCreateHealthReport,
   useExtractHealthFileText,
   usePreviewHealthReport,
+  type HealthReportTypeOption,
 } from '../../shared/hooks/use-health-reports'
+import { detectHealthPii, maskHealthPiiText } from '../../shared/ocr/mask-health-pii'
 import type { HealthReportPreview } from '../../shared/services/health-report.service'
 
 const sampleText = `白细胞 6.21 10^9/L 3.5-9.5 正常
@@ -54,12 +58,16 @@ export function NewHealthReportPage(): ReactElement {
   const [personId, setPersonId] = useState('')
   const [newPersonName, setNewPersonName] = useState('')
   const [examDate, setExamDate] = useState('')
+  const [institution, setInstitution] = useState('')
+  const [reportType, setReportType] = useState<HealthReportTypeOption>('ANNUAL_EXAM')
+  const [summaryText, setSummaryText] = useState('')
   const [sourceFileName, setSourceFileName] = useState('')
   const [ocrText, setOcrText] = useState('')
   const [preview, setPreview] = useState<HealthReportPreview | null>(null)
   const [previewedText, setPreviewedText] = useState('')
   const [acknowledgedSkipped, setAcknowledgedSkipped] = useState(false)
 
+  const piiDetection = detectHealthPii(ocrText)
   const previewStale = preview !== null && previewedText !== ocrText
   const confirmDisabled =
     !preview ||
@@ -67,6 +75,16 @@ export function NewHealthReportPage(): ReactElement {
     (preview.skippedLines.length > 0 && !acknowledgedSkipped) ||
     createReport.isPending ||
     createPerson.isPending
+
+  function handleMaskPii(): void {
+    const result = maskHealthPiiText(ocrText)
+    if (result.maskedCount === 0) {
+      toast.info('未检测到需要脱敏的身份证号、手机号或住址信息')
+      return
+    }
+    setOcrText(result.maskedText)
+    toast.success(`已脱敏 ${result.maskedCount} 处敏感信息（${result.categories.join('、')}）`)
+  }
 
   async function handleFileSelect(event: ChangeEvent<HTMLInputElement>): Promise<void> {
     const file = event.target.files?.[0]
@@ -151,6 +169,9 @@ export function NewHealthReportPage(): ReactElement {
         title,
         personId: selectedPersonId,
         examDate: examDate || undefined,
+        ...(institution.trim() ? { institution: institution.trim() } : {}),
+        ...(reportType !== 'ANNUAL_EXAM' ? { reportType } : {}),
+        ...(summaryText.trim() ? { summaryText: summaryText.trim() } : {}),
         sourceFileName: sourceFileName || undefined,
         ocrText,
       })
@@ -181,19 +202,22 @@ export function NewHealthReportPage(): ReactElement {
             <div className='grid gap-4 sm:grid-cols-2'>
               <div className='space-y-2'>
                 <Label htmlFor='personId'>健康档案人员</Label>
-                <select
-                  id='personId'
-                  value={personId}
-                  onChange={(event) => setPersonId(event.target.value)}
-                  className='h-9 w-full rounded-md border border-input bg-background px-3 text-sm'
+                <Select
+                  value={personId || '__NONE__'}
+                  onValueChange={(value) => setPersonId(value === '__NONE__' ? '' : value)}
                 >
-                  <option value=''>选择人员</option>
-                  {persons.map((person) => (
-                    <option key={person.id} value={person.id}>
-                      {person.name}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id='personId' className='w-full'>
+                    <SelectValue placeholder='选择人员' />
+                  </SelectTrigger>
+                  <SelectContent position='popper'>
+                    <SelectItem value='__NONE__'>选择人员</SelectItem>
+                    {persons.map((person) => (
+                      <SelectItem key={person.id} value={person.id}>
+                        {person.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className='space-y-2'>
                 <Label htmlFor='newPersonName'>新建人员</Label>
@@ -216,6 +240,29 @@ export function NewHealthReportPage(): ReactElement {
                   value={examDate}
                   onChange={(event) => setExamDate(event.target.value)}
                 />
+              </div>
+              <div className='space-y-2'>
+                <Label htmlFor='institution'>体检/就诊机构</Label>
+                <Input
+                  id='institution'
+                  value={institution}
+                  onChange={(event) => setInstitution(event.target.value)}
+                  placeholder='例如：协和医院体检中心'
+                  maxLength={120}
+                />
+              </div>
+              <div className='space-y-2'>
+                <Label htmlFor='reportType'>报告类型</Label>
+                <Select value={reportType} onValueChange={(value) => setReportType(value as HealthReportTypeOption)}>
+                  <SelectTrigger id='reportType' className='w-full'>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent position='popper'>
+                    <SelectItem value='ANNUAL_EXAM'>年度体检</SelectItem>
+                    <SelectItem value='OUTPATIENT_LAB'>门诊化验</SelectItem>
+                    <SelectItem value='IMAGING'>影像超声</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 
@@ -259,11 +306,45 @@ export function NewHealthReportPage(): ReactElement {
             </div>
 
             <div className='space-y-2'>
+              <Label htmlFor='summaryText'>总检结论 / 医嘱摘要（可选）</Label>
+              <Textarea
+                id='summaryText'
+                value={summaryText}
+                onChange={(event) => setSummaryText(event.target.value)}
+                placeholder='可记录医生总检结论或复查建议'
+                rows={2}
+                maxLength={4000}
+              />
+            </div>
+
+            {piiDetection.hasPii && (
+              <Alert>
+                <ShieldAlert className='h-4 w-4' />
+                <AlertTitle>检测到隐私敏感信息</AlertTitle>
+                <AlertDescription className='flex flex-wrap items-center justify-between gap-2'>
+                  <span>
+                    文本中包含 {piiDetection.count} 处敏感字段（{piiDetection.categories.join('、')}），建议入库前脱敏。
+                  </span>
+                  <Button type='button' variant='outline' size='sm' onClick={handleMaskPii}>
+                    <ShieldCheck className='mr-1.5 h-3.5 w-3.5' />
+                    立即脱敏
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            )}
+
+            <div className='space-y-2'>
               <div className='flex items-center justify-between'>
                 <Label htmlFor='ocrText'>OCR 文本</Label>
-                <Button type='button' variant='ghost' size='sm' onClick={() => setOcrText(sampleText)}>
-                  填入示例
-                </Button>
+                <div className='flex items-center gap-1'>
+                  <Button type='button' variant='ghost' size='sm' onClick={handleMaskPii} disabled={!ocrText.trim()}>
+                    <ShieldCheck className='mr-1 h-3.5 w-3.5' />
+                    敏感信息脱敏
+                  </Button>
+                  <Button type='button' variant='ghost' size='sm' onClick={() => setOcrText(sampleText)}>
+                    填入示例
+                  </Button>
+                </div>
               </div>
               <Textarea
                 id='ocrText'

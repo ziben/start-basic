@@ -27,6 +27,16 @@ export interface MainDashboardRecentActivity {
   readonly createdAt: string
 }
 
+export interface MainDashboardUpcomingFollowUp {
+  readonly id: string
+  readonly personId: string
+  readonly personName: string
+  readonly title: string
+  readonly dueDate: string
+  readonly isOverdue: boolean
+  readonly daysUntilDue: number
+}
+
 export interface MainDashboardSummary {
   readonly generatedAt: string
   readonly health: {
@@ -43,6 +53,7 @@ export interface MainDashboardSummary {
   readonly monthlyActivity: MonthlyActivityPoint[]
   readonly recentReports: MainDashboardRecentReport[]
   readonly recentActivities: MainDashboardRecentActivity[]
+  readonly upcomingFollowUps?: MainDashboardUpcomingFollowUp[]
 }
 
 export interface AdminTrafficBucket {
@@ -156,6 +167,8 @@ export async function getMainDashboardSummary(userId: string): Promise<MainDashb
   const months = buildMonthlyWindow(now, 6)
   const rangeStart = months[0]?.start ?? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 1))
 
+  const followUpHorizon = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
+
   const [
     personCount,
     reportCount,
@@ -169,18 +182,19 @@ export async function getMainDashboardSummary(userId: string): Promise<MainDashb
     monthlyPapers,
     monthlyImports,
     recentAuditRows,
+    upcomingFollowUpsRaw,
   ] = await Promise.all([
-    db.healthPerson.count({ where: { ownerUserId: userId } }),
-    db.healthReport.count({ where: { userId } }),
-    db.healthMetricResult.count({ where: { report: { userId } } }),
+    db.healthPerson.count({ where: { ownerUserId: userId, deletedAt: null } }),
+    db.healthReport.count({ where: { userId, deletedAt: null } }),
+    db.healthMetricResult.count({ where: { report: { userId, deletedAt: null } } }),
     db.healthMetricResult.count({
       where: {
-        report: { userId },
+        report: { userId, deletedAt: null },
         flag: { in: [...ABNORMAL_FLAGS] },
       },
     }),
     db.healthReport.findMany({
-      where: { userId },
+      where: { userId, deletedAt: null },
       orderBy: { createdAt: 'desc' },
       take: 6,
       select: {
@@ -196,7 +210,7 @@ export async function getMainDashboardSummary(userId: string): Promise<MainDashb
     db.bankQuestion.count({ where: { bank: { ownerId: userId, archived: false } } }),
     db.questionPaper.count({ where: { ownerId: userId, archived: false } }),
     db.healthReport.findMany({
-      where: { userId, createdAt: { gte: rangeStart } },
+      where: { userId, deletedAt: null, createdAt: { gte: rangeStart } },
       select: { createdAt: true },
     }),
     db.questionPaper.findMany({
@@ -220,6 +234,20 @@ export async function getMainDashboardSummary(userId: string): Promise<MainDashb
         createdAt: true,
       },
     }),
+    typeof (db as { healthFollowUp?: { findMany?: unknown } }).healthFollowUp?.findMany === 'function'
+      ? db.healthFollowUp.findMany({
+          where: {
+            status: 'PENDING',
+            dueDate: { lte: followUpHorizon },
+            person: { ownerUserId: userId, deletedAt: null },
+          },
+          include: {
+            person: { select: { name: true } },
+          },
+          orderBy: { dueDate: 'asc' },
+          take: 6,
+        })
+      : Promise.resolve([]),
   ])
 
   const recentReportIds = recentReportsRaw.map((report) => report.id)
@@ -251,6 +279,9 @@ export async function getMainDashboardSummary(userId: string): Promise<MainDashb
     const entry = monthMap.get(key)
     if (entry) entry.questionActivity += 1
   }
+
+  const dayMs = 24 * 60 * 60 * 1000
+  const nowMs = now.getTime()
 
   return {
     generatedAt: now.toISOString(),
@@ -286,6 +317,18 @@ export async function getMainDashboardSummary(userId: string): Promise<MainDashb
       message: row.message,
       createdAt: row.createdAt.toISOString(),
     })),
+    upcomingFollowUps: upcomingFollowUpsRaw.map((item) => {
+      const daysUntilDue = Math.ceil((item.dueDate.getTime() - nowMs) / dayMs)
+      return {
+        id: item.id,
+        personId: item.personId,
+        personName: item.person.name,
+        title: item.title,
+        dueDate: item.dueDate.toISOString(),
+        isOverdue: daysUntilDue < 0,
+        daysUntilDue,
+      }
+    }),
   }
 }
 
@@ -317,7 +360,7 @@ export async function getAdminDashboardSummary(): Promise<AdminDashboardSummary>
       _count: { _all: true },
       _sum: { amount: true },
     }),
-    db.healthReport.count(),
+    db.healthReport.count({ where: { deletedAt: null } }),
     db.questionBank.count({ where: { archived: false } }),
     db.auditLog.findMany({
       orderBy: { createdAt: 'desc' },

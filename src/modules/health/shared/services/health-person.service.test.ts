@@ -13,7 +13,6 @@ const db = vi.hoisted(() => ({
     note: null,
   }),
   update: vi.fn(),
-  delete: vi.fn(),
 }))
 
 vi.mock('@/shared/lib/db', () => ({ default: { healthPerson: db } }))
@@ -22,9 +21,11 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
-it('lists only persons owned by the current user', async () => {
+it('lists only active persons owned by the current user', async () => {
   await HealthPersonService.listForUser('user-1')
-  expect(db.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { ownerUserId: 'user-1' } }))
+  expect(db.findMany).toHaveBeenCalledWith(
+    expect.objectContaining({ where: { ownerUserId: 'user-1', deletedAt: null } })
+  )
 })
 
 it('trims the person name before creating', async () => {
@@ -55,7 +56,7 @@ it('normalizes optional profile fields before creating', async () => {
   )
 })
 
-it('updates and deletes a person only after verifying ownership', async () => {
+it('updates, soft-deletes, lists deleted, and restores a person after verifying ownership', async () => {
   db.findFirst.mockResolvedValueOnce(null)
   await expect(HealthPersonService.updateForUser('user-1', 'person-x', { name: '张三' })).rejects.toThrow(
     '健康档案人员不存在'
@@ -80,9 +81,41 @@ it('updates and deletes a person only after verifying ownership', async () => {
   expect(updated).toMatchObject({ id: 'person-1', name: '张三', reportCount: 2 })
 
   db.findFirst.mockResolvedValueOnce({ id: 'person-1' })
-  db.delete.mockResolvedValueOnce({ id: 'person-1' })
+  db.update.mockResolvedValueOnce({ id: 'person-1' })
   await expect(HealthPersonService.deleteForUser('user-1', 'person-1')).resolves.toEqual({
     deleted: true,
     id: 'person-1',
   })
+  expect(db.update).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      where: { id: 'person-1' },
+      data: { deletedAt: expect.any(Date) },
+    })
+  )
+
+  db.findMany.mockResolvedValueOnce([
+    {
+      id: 'person-1',
+      name: '张三',
+      relationLabel: '本人',
+      deletedAt: new Date('2026-12-03T00:00:00.000Z'),
+      _count: { reports: 2 },
+    },
+  ])
+  const deletedList = await HealthPersonService.listDeletedForUser('user-1')
+  expect(deletedList).toHaveLength(1)
+  expect(deletedList[0]).toMatchObject({ id: 'person-1', name: '张三', reportCount: 2 })
+
+  db.findFirst.mockResolvedValueOnce({ id: 'person-1' })
+  db.update.mockResolvedValueOnce({
+    id: 'person-1',
+    name: '张三',
+    gender: '男',
+    birthDate: null,
+    relationLabel: '本人',
+    note: '更新备注',
+    _count: { reports: 2 },
+  })
+  const restored = await HealthPersonService.restoreForUser('user-1', 'person-1')
+  expect(restored).toMatchObject({ id: 'person-1', name: '张三', reportCount: 2 })
 })

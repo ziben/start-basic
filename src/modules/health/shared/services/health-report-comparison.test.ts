@@ -15,14 +15,22 @@ function report(id: string, personId: string, metrics: Array<Record<string, unkn
   }
 }
 
-function metric(unit: string | null, valueText: string) {
+function metric(
+  unit: string | null,
+  valueText: string,
+  options: { code?: string; name?: string; flag?: string; category?: string | null } = {}
+) {
   return {
-    rawName: '血糖',
+    rawName: options.name ?? '空腹血糖',
     valueText,
-    numericValue: Number(valueText),
+    numericValue: Number.isFinite(Number(valueText)) ? Number(valueText) : null,
     unit,
-    flag: 'NORMAL',
-    metric: { code: 'glucose', name: '血糖' },
+    flag: options.flag ?? 'NORMAL',
+    metric: {
+      code: options.code ?? 'fpg',
+      name: options.name ?? '空腹血糖',
+      category: options.category ?? '血糖代谢',
+    },
   }
 }
 
@@ -31,7 +39,7 @@ beforeEach(() => {
 })
 
 describe('compareForUser', () => {
-  it('shows both results when the same metric uses the same unit', async () => {
+  it('shows both results and computes delta when the same metric uses the same unit', async () => {
     db.findMany.mockResolvedValue([
       report('left', 'person-1', [metric('mmol/L', '5.0')]),
       report('right', 'person-1', [metric('mmol/L', '5.6')]),
@@ -43,17 +51,19 @@ describe('compareForUser', () => {
     })
 
     expect(result.metrics[0]).toMatchObject({
-      code: 'glucose',
+      code: 'fpg',
       comparable: true,
+      unitConverted: false,
+      delta: 0.6,
       left: { valueText: '5.0', unit: 'mmol/L' },
       right: { valueText: '5.6', unit: 'mmol/L' },
     })
   })
 
-  it('keeps both original values and units when units differ', async () => {
+  it('auto-converts compatible clinical units while preserving original display values', async () => {
     db.findMany.mockResolvedValue([
-      report('left', 'person-1', [metric('mmol/L', '5.0')]),
-      report('right', 'person-1', [metric('mg/dL', '90')]),
+      report('left', 'person-1', [metric('mmol/L', '5.0', { flag: 'NORMAL' })]),
+      report('right', 'person-1', [metric('mg/dL', '108.1092', { flag: 'HIGH' })]),
     ])
 
     const result = await HealthReportService.compareForUser('user-1', {
@@ -62,16 +72,28 @@ describe('compareForUser', () => {
     })
 
     expect(result.metrics[0]).toMatchObject({
-      comparable: false,
+      comparable: true,
+      unitConverted: true,
+      comparisonUnit: 'mmol/L',
+      changeStatus: 'NEW_ABNORMAL',
+      delta: 1,
+      deltaPercent: 20,
       left: { valueText: '5.0', unit: 'mmol/L' },
-      right: { valueText: '90', unit: 'mg/dL' },
+      right: { valueText: '108.1092', unit: 'mg/dL' },
+    })
+    expect(result.summary).toEqual({
+      total: 1,
+      newAbnormal: 1,
+      persistentAbnormal: 0,
+      resolved: 0,
+      significantChange: 1,
     })
   })
 
-  it('keeps the existing side and marks the missing side as null', async () => {
+  it('marks incompatible units as non-comparable while keeping both sides', async () => {
     db.findMany.mockResolvedValue([
       report('left', 'person-1', [metric('mmol/L', '5.0')]),
-      report('right', 'person-1', []),
+      report('right', 'person-1', [metric('U/L', '90')]),
     ])
 
     const result = await HealthReportService.compareForUser('user-1', {
@@ -81,8 +103,45 @@ describe('compareForUser', () => {
 
     expect(result.metrics[0]).toMatchObject({
       comparable: false,
+      unitConverted: false,
+      delta: null,
       left: { valueText: '5.0', unit: 'mmol/L' },
-      right: null,
+      right: { valueText: '90', unit: 'U/L' },
+    })
+  })
+
+  it('computes change summary across new, persistent, resolved, and missing metrics', async () => {
+    db.findMany.mockResolvedValue([
+      report('left', 'person-1', [
+        metric('U/L', '30', { code: 'alt', name: '谷丙转氨酶', flag: 'NORMAL' }),
+        metric('U/L', '55', { code: 'ast', name: '谷草转氨酶', flag: 'HIGH' }),
+        metric('g/L', '115', { code: 'hgb', name: '血红蛋白', flag: 'LOW' }),
+      ]),
+      report('right', 'person-1', [
+        metric('U/L', '60', { code: 'alt', name: '谷丙转氨酶', flag: 'HIGH' }),
+        metric('U/L', '65', { code: 'ast', name: '谷草转氨酶', flag: 'HIGH' }),
+        metric('g/L', '140', { code: 'hgb', name: '血红蛋白', flag: 'NORMAL' }),
+        metric('mmol/L', '5.2', { code: 'fpg', name: '空腹血糖', flag: 'NORMAL' }),
+      ]),
+    ])
+
+    const result = await HealthReportService.compareForUser('user-1', {
+      leftReportId: 'left',
+      rightReportId: 'right',
+    })
+
+    expect(result.summary).toEqual({
+      total: 4,
+      newAbnormal: 1,
+      persistentAbnormal: 1,
+      resolved: 1,
+      significantChange: 2,
+    })
+    expect(result.metrics.find((m) => m.code === 'fpg')).toMatchObject({
+      comparable: false,
+      changeStatus: 'MISSING_SIDE',
+      left: null,
+      right: { valueText: '5.2', unit: 'mmol/L' },
     })
   })
 

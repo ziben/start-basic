@@ -40,6 +40,36 @@ export interface AppEvents {
     enabledConfigCount: number
     emittedAt: Date
   }
+  'health.report.created': {
+    reportId: string
+    userId: string
+    title: string
+    metricCount: number
+    createdAt: Date
+  }
+  'health.report.deleted': {
+    reportId: string
+    userId: string
+    title: string
+    deletedAt: Date
+  }
+  'health.metric.updated': {
+    reportId: string
+    metricId: string
+    userId: string
+    rawName: string
+    previousValue: string
+    nextValue: string
+    updatedAt: Date
+  }
+  'health.catalog.merged': {
+    userId: string
+    sourceCatalogId: string
+    targetCode: string
+    targetName: string
+    mergedCount: number
+    mergedAt: Date
+  }
 }
 
 export type AppEventBus = EventBus<AppEvents>

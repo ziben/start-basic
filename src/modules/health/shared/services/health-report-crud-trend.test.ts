@@ -2,8 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const db = vi.hoisted(() => ({
   healthPerson: { findFirst: vi.fn() },
-  healthReport: { findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn(), delete: vi.fn() },
-  healthMetricResult: { findFirst: vi.fn(), update: vi.fn() },
+  healthReport: { findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn() },
+  healthMetricCatalog: { findMany: vi.fn(), upsert: vi.fn() },
+  healthMetricResult: {
+    findFirst: vi.fn(),
+    aggregate: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+  },
+  $transaction: vi.fn(),
 }))
 
 vi.mock('@/shared/lib/db', () => ({ default: db }))
@@ -13,9 +21,10 @@ import { HealthReportService } from './health-report.service'
 describe('HealthReportService CRUD, metric correction & trend', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    db.$transaction.mockImplementation(async (cb: (tx: typeof db) => Promise<unknown>) => cb(db))
   })
 
-  it('updates report metadata and deletes report after ownership checks', async () => {
+  it('updates report metadata, soft-deletes, and restores a report after ownership checks', async () => {
     db.healthReport.findFirst.mockResolvedValueOnce(null)
     await expect(HealthReportService.updateForUser('user-1', 'rep-x', { title: '新标题' })).rejects.toThrow(
       '体检报告不存在'
@@ -35,12 +44,94 @@ describe('HealthReportService CRUD, metric correction & trend', () => {
       examDate: '2026-10-01',
     })
     expect(updated.title).toBe('新标题')
+    expect(updated.previousReport).toBeNull()
 
     db.healthReport.findFirst.mockResolvedValueOnce({ id: 'rep-1' })
-    db.healthReport.delete.mockResolvedValueOnce({ id: 'rep-1' })
+    db.healthReport.update.mockResolvedValueOnce({ id: 'rep-1' })
     await expect(HealthReportService.deleteForUser('user-1', 'rep-1')).resolves.toEqual({
       deleted: true,
       id: 'rep-1',
+    })
+    expect(db.healthReport.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: { id: 'rep-1' },
+        data: { deletedAt: expect.any(Date) },
+      })
+    )
+
+    db.healthReport.findFirst.mockResolvedValueOnce({ id: 'rep-1', personId: null }).mockResolvedValueOnce({
+      id: 'rep-1',
+      title: '新标题',
+      examDate: null,
+      personId: null,
+      person: null,
+      metrics: [],
+    })
+    db.healthReport.update.mockResolvedValueOnce({ id: 'rep-1' })
+    const restored = await HealthReportService.restoreForUser('user-1', 'rep-1')
+    expect(restored.id).toBe('rep-1')
+    expect(db.healthReport.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: { id: 'rep-1' },
+        data: { deletedAt: null },
+      })
+    )
+  })
+
+  it('includes previousReport summary when loading a report belonging to a person', async () => {
+    db.healthReport.findFirst
+      .mockResolvedValueOnce({
+        id: 'rep-2',
+        title: '2026 体检',
+        personId: 'person-1',
+        examDate: new Date('2026-06-01T00:00:00.000Z'),
+        createdAt: new Date('2026-06-02T00:00:00.000Z'),
+        person: { id: 'person-1', name: '本人' },
+        metrics: [],
+      })
+      .mockResolvedValueOnce({
+        id: 'rep-1',
+        title: '2025 体检',
+        examDate: new Date('2025-06-01T00:00:00.000Z'),
+      })
+
+    const detail = await HealthReportService.getByIdForUser('rep-2', 'user-1')
+    expect(detail.previousReport).toEqual({
+      id: 'rep-1',
+      title: '2025 体检',
+      examDate: new Date('2025-06-01T00:00:00.000Z'),
+    })
+  })
+
+  it('adds and deletes a single metric inside a report', async () => {
+    db.healthReport.findFirst.mockResolvedValueOnce({ id: 'rep-1' })
+    db.healthMetricCatalog.findMany.mockResolvedValueOnce([])
+    db.healthMetricCatalog.upsert.mockResolvedValueOnce({ id: 'cat-hba1c' })
+    db.healthMetricResult.aggregate.mockResolvedValueOnce({ _max: { orderIndex: 4 } })
+    db.healthMetricResult.create.mockResolvedValueOnce({
+      id: 'm-new',
+      rawName: '糖化血红蛋白',
+      valueText: '6.8',
+      numericValue: 6.8,
+      unit: '%',
+      referenceRange: '4.0-6.0',
+      flag: 'HIGH',
+      orderIndex: 5,
+    })
+
+    const added = await HealthReportService.addMetricForUser('user-1', 'rep-1', {
+      rawName: '糖化血红蛋白',
+      valueText: '6.8',
+      unit: '%',
+      referenceRange: '4.0-6.0',
+    })
+    expect(added).toMatchObject({ id: 'm-new', flag: 'HIGH', orderIndex: 5 })
+
+    db.healthMetricResult.findFirst.mockResolvedValueOnce({ id: 'm-new' })
+    db.healthMetricResult.delete.mockResolvedValueOnce({ id: 'm-new' })
+    await expect(HealthReportService.deleteMetricForUser('user-1', 'rep-1', 'm-new')).resolves.toEqual({
+      deleted: true,
+      id: 'm-new',
     })
   })
 
@@ -76,7 +167,7 @@ describe('HealthReportService CRUD, metric correction & trend', () => {
     )
   })
 
-  it('builds chronological metric trend options and points for a person', async () => {
+  it('builds chronological metric trend with referenceBand and cross-unit normalization', async () => {
     db.healthPerson.findFirst.mockResolvedValueOnce({ id: 'person-1', name: '本人' })
     db.healthReport.findMany.mockResolvedValueOnce([
       {
@@ -87,12 +178,12 @@ describe('HealthReportService CRUD, metric correction & trend', () => {
         metrics: [
           {
             rawName: '空腹血糖',
-            valueText: '5.1',
-            numericValue: 5.1,
-            unit: 'mmol/L',
-            referenceRange: '3.9-6.1',
+            valueText: '90.091',
+            numericValue: 90.091,
+            unit: 'mg/dL',
+            referenceRange: '70-110',
             flag: 'NORMAL',
-            metric: { code: 'glucose', name: '空腹血糖' },
+            metric: { code: 'fpg', name: '空腹血糖', category: '血糖代谢' },
           },
         ],
       },
@@ -109,7 +200,7 @@ describe('HealthReportService CRUD, metric correction & trend', () => {
             unit: 'mmol/L',
             referenceRange: '3.9-6.1',
             flag: 'HIGH',
-            metric: { code: 'glucose', name: '空腹血糖' },
+            metric: { code: 'fpg', name: '空腹血糖', category: '血糖代谢' },
           },
         ],
       },
@@ -117,9 +208,24 @@ describe('HealthReportService CRUD, metric correction & trend', () => {
 
     const trend = await HealthReportService.getMetricTrendForUser('user-1', { personId: 'person-1' })
 
-    expect(trend.selectedMetricCode).toBe('glucose')
-    expect(trend.metrics).toEqual([{ code: 'glucose', name: '空腹血糖', unit: 'mmol/L', pointCount: 2 }])
-    expect(trend.points).toHaveLength(2)
-    expect(trend.points[1]).toMatchObject({ reportId: 'rep-2', numericValue: 6.4, flag: 'HIGH' })
+    expect(trend.selectedMetricCode).toBe('fpg')
+    expect(trend.targetUnit).toBe('mmol/L')
+    expect(trend.referenceBand).toEqual({ min: 3.9, max: 6.1, unit: 'mmol/L' })
+    expect(trend.metrics).toEqual([
+      { code: 'fpg', name: '空腹血糖', category: '血糖代谢', unit: 'mg/dL', pointCount: 2 },
+    ])
+    expect(trend.points[0]).toMatchObject({
+      reportId: 'rep-1',
+      numericValue: 90.091,
+      normalizedValue: 5,
+      unitConverted: true,
+    })
+    expect(trend.points[1]).toMatchObject({
+      reportId: 'rep-2',
+      numericValue: 6.4,
+      normalizedValue: 6.4,
+      unitConverted: false,
+      flag: 'HIGH',
+    })
   })
 })

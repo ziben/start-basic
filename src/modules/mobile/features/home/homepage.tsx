@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { BookOpen, ClipboardList, FileText, Users } from 'lucide-react'
+import { BookOpen, ClipboardList, FileText, HeartPulse, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { useAuth } from '@/shared/context/auth-context'
@@ -58,6 +58,17 @@ export function MobileHomePage() {
                             <ClipboardList className="h-6 w-6 text-primary" />
                             <span className="text-sm font-semibold">体检报告</span>
                             <span className="text-xs text-muted-foreground">查看与录入报告</span>
+                        </CardContent>
+                    </Card>
+                </Link>
+                <Link to="/m/health" className="col-span-2 group text-left">
+                    <Card className="border shadow-sm transition-colors group-hover:border-primary/40">
+                        <CardContent className="flex items-center gap-3 p-4">
+                            <HeartPulse className="h-6 w-6 shrink-0 text-primary" />
+                            <div className="flex flex-col">
+                                <span className="text-sm font-semibold">慢病随手记与就诊摘要</span>
+                                <span className="text-xs text-muted-foreground">快捷记录血压/血糖、复查提醒与门诊一页纸</span>
+                            </div>
                         </CardContent>
                     </Card>
                 </Link>
