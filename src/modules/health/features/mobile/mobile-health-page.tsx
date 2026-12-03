@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactElement } from 'react'
 import { Link } from '@tanstack/react-router'
-import { CalendarClock, CheckCircle2, HeartPulse, Loader2, Stethoscope } from 'lucide-react'
+import { CalendarClock, CheckCircle2, HeartPulse, History, Loader2, Stethoscope } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
@@ -17,6 +17,8 @@ import {
 } from '../../shared/hooks/use-health-care'
 import { useHealthPersonsQuery } from '../../shared/hooks/use-health-persons'
 import type { HealthVitalTypeValue } from '../../shared/services/health-care.service'
+
+const MOBILE_VITAL_CONTEXTS = ['晨起', '空腹', '餐后2小时', '睡前', '静息'] as const
 
 export function MobileHealthPage(): ReactElement {
   const { user } = useAuth()
@@ -66,7 +68,22 @@ export function MobileHealthPage(): ReactElement {
 
   const pendingFollowUps = (profile?.followUps ?? []).filter((f) => f.status === 'PENDING')
   const recentVitals = [...(profile?.vitalLogs ?? [])].reverse().slice(0, 5)
+  const latestSameTypeVital = [...(profile?.vitalLogs ?? [])].reverse().find((v) => v.type === vitalType) ?? null
   const activeMeds = (profile?.medications ?? []).filter((m) => m.status === 'ACTIVE')
+
+  function handleFillLastVital(): void {
+    if (!latestSameTypeVital) return
+    setValuePrimary(String(latestSameTypeVital.valuePrimary))
+    setValueSecondary(
+      latestSameTypeVital.type === 'BLOOD_PRESSURE' && latestSameTypeVital.valueSecondary !== null
+        ? String(latestSameTypeVital.valueSecondary)
+        : ''
+    )
+    if (latestSameTypeVital.context) {
+      setContext(latestSameTypeVital.context)
+    }
+    toast.info('已回填上次同类型数值')
+  }
 
   return (
     <div className='flex flex-col gap-4 p-4 pb-20'>
@@ -109,49 +126,60 @@ export function MobileHealthPage(): ReactElement {
 
           <TabsContent value='vitals' className='space-y-3'>
             <Card>
-              <CardHeader className='pb-2'>
+              <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
                 <CardTitle className='text-sm'>快捷录入</CardTitle>
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='sm'
+                  className='h-7 px-2 text-xs'
+                  disabled={!latestSameTypeVital}
+                  onClick={handleFillLastVital}
+                >
+                  <History className='mr-1 h-3.5 w-3.5' />
+                  回填上次
+                </Button>
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleAddVital} className='space-y-3'>
-                  <div className='grid grid-cols-2 gap-2'>
-                    <div className='space-y-1'>
-                      <Label htmlFor='mobileVitalType' className='text-xs'>
-                        类型
-                      </Label>
-                      <Select
-                        value={vitalType}
-                        onValueChange={(value) => {
-                          const next = value as HealthVitalTypeValue
-                          setVitalType(next)
-                          setContext(next === 'BLOOD_GLUCOSE' ? '空腹' : '晨起')
-                        }}
-                      >
-                        <SelectTrigger id='mobileVitalType' className='w-full'>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent position='popper'>
-                          <SelectItem value='BLOOD_PRESSURE'>血压 (mmHg)</SelectItem>
-                          <SelectItem value='BLOOD_GLUCOSE'>血糖 (mmol/L)</SelectItem>
-                          <SelectItem value='WEIGHT'>体重 (kg)</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className='space-y-1'>
-                      <Label htmlFor='mobileVitalContext' className='text-xs'>
-                        场景
-                      </Label>
-                      <Select value={context} onValueChange={setContext}>
-                        <SelectTrigger id='mobileVitalContext' className='w-full'>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent position='popper'>
-                          <SelectItem value='晨起'>晨起</SelectItem>
-                          <SelectItem value='空腹'>空腹</SelectItem>
-                          <SelectItem value='餐后2小时'>餐后2小时</SelectItem>
-                          <SelectItem value='睡前'>睡前</SelectItem>
-                        </SelectContent>
-                      </Select>
+                  <div className='space-y-1'>
+                    <Label htmlFor='mobileVitalType' className='text-xs'>
+                      类型
+                    </Label>
+                    <Select
+                      value={vitalType}
+                      onValueChange={(value) => {
+                        const next = value as HealthVitalTypeValue
+                        setVitalType(next)
+                        setContext(next === 'BLOOD_GLUCOSE' ? '空腹' : '晨起')
+                      }}
+                    >
+                      <SelectTrigger id='mobileVitalType' className='w-full'>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent position='popper'>
+                        <SelectItem value='BLOOD_PRESSURE'>血压 (mmHg)</SelectItem>
+                        <SelectItem value='BLOOD_GLUCOSE'>血糖 (mmol/L)</SelectItem>
+                        <SelectItem value='WEIGHT'>体重 (kg)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className='space-y-1.5'>
+                    <span className='text-xs font-medium'>测量场景</span>
+                    <div className='flex flex-wrap gap-1.5' role='group' aria-label='测量场景快捷选择'>
+                      {MOBILE_VITAL_CONTEXTS.map((item) => (
+                        <Button
+                          key={item}
+                          type='button'
+                          size='sm'
+                          variant={context === item ? 'default' : 'outline'}
+                          className='h-7 rounded-full px-2.5 text-xs'
+                          aria-pressed={context === item}
+                          onClick={() => setContext(item)}
+                        >
+                          {item}
+                        </Button>
+                      ))}
                     </div>
                   </div>
                   <div className='grid grid-cols-2 gap-2'>

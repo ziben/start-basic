@@ -96,7 +96,34 @@ const sampleProfile = {
       updatedAt: new Date(),
     },
   ],
-  vitalLogs: [],
+  vitalLogs: [
+    {
+      id: 'v-old',
+      personId: 'person-1',
+      type: 'BLOOD_PRESSURE',
+      measuredAt: new Date(Date.now() - 45 * 24 * 60 * 60 * 1000),
+      context: '晨起',
+      valuePrimary: 146,
+      valueSecondary: 92,
+      heartRate: 78,
+      unit: 'mmHg',
+      note: null,
+      createdAt: new Date(),
+    },
+    {
+      id: 'v-recent',
+      personId: 'person-1',
+      type: 'BLOOD_PRESSURE',
+      measuredAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
+      context: '晨起',
+      valuePrimary: 130,
+      valueSecondary: 82,
+      heartRate: 72,
+      unit: 'mmHg',
+      note: null,
+      createdAt: new Date(),
+    },
+  ],
   followUps: [
     {
       id: 'fu-1',
@@ -161,6 +188,14 @@ describe('HealthPersonProfilePage', () => {
     await user.click(screen.getByRole('button', { name: '关闭' }))
 
     await user.click(screen.getByRole('tab', { name: '日常体征' }))
+    expect(screen.getByText('2 次')).toBeInTheDocument()
+    expect(screen.getByText('50%')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '导出体征 CSV' })).toBeEnabled()
+
+    await user.click(screen.getByRole('button', { name: '7天' }))
+    expect(screen.getByText('1 次')).toBeInTheDocument()
+    expect(screen.getByText('100%')).toBeInTheDocument()
+
     await user.type(screen.getByLabelText('收缩压 (高压)'), '128')
     await user.type(screen.getByLabelText('舒张压 (低压)'), '82')
     await user.click(screen.getByRole('button', { name: '保存记录' }))
@@ -175,5 +210,8 @@ describe('HealthPersonProfilePage', () => {
         })
       )
     )
+
+    await user.click(screen.getByRole('tab', { name: '用药与复查' }))
+    expect(screen.getByRole('button', { name: '导出日历 (.ics)' })).toBeEnabled()
   })
 })

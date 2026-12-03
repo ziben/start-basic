@@ -6,6 +6,7 @@ import { AppHeaderMain } from '~/components/layout/app-header-main'
 import { Alert, AlertDescription, AlertTitle } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card'
+import { Checkbox } from '~/components/ui/checkbox'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/components/ui/select'
@@ -429,14 +430,16 @@ export function NewHealthReportPage(): ReactElement {
                       </li>
                     ))}
                   </ul>
-                  <label className='flex items-center gap-2 text-sm'>
-                    <input
-                      type='checkbox'
+                  <div className='flex items-center gap-2'>
+                    <Checkbox
+                      id='acknowledgeSkipped'
                       checked={acknowledgedSkipped}
-                      onChange={(event) => setAcknowledgedSkipped(event.target.checked)}
+                      onCheckedChange={(checked) => setAcknowledgedSkipped(checked === true)}
                     />
-                    我已确认上述无法解析的行可以遗漏
-                  </label>
+                    <Label htmlFor='acknowledgeSkipped' className='cursor-pointer font-normal'>
+                      我已确认上述无法解析的行可以遗漏
+                    </Label>
+                  </div>
                 </div>
               )}
             </div>

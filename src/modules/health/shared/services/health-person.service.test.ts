@@ -15,7 +15,19 @@ const db = vi.hoisted(() => ({
   update: vi.fn(),
 }))
 
-vi.mock('@/shared/lib/db', () => ({ default: { healthPerson: db } }))
+const mockPrisma = vi.hoisted(() => ({
+  healthReport: { findMany: vi.fn().mockResolvedValue([]) },
+  healthMetricResult: {
+    groupBy: vi.fn().mockResolvedValue([]),
+    findMany: vi.fn().mockResolvedValue([]),
+    findFirst: vi.fn().mockResolvedValue(null),
+  },
+  healthMedication: { findMany: vi.fn().mockResolvedValue([]) },
+  healthVitalLog: { findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn().mockResolvedValue(null) },
+  healthFollowUp: { findMany: vi.fn().mockResolvedValue([]) },
+}))
+
+vi.mock('@/shared/lib/db', () => ({ default: { healthPerson: db, ...mockPrisma } }))
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -118,4 +130,74 @@ it('updates, soft-deletes, lists deleted, and restores a person after verifying 
   })
   const restored = await HealthPersonService.restoreForUser('user-1', 'person-1')
   expect(restored).toMatchObject({ id: 'person-1', name: '张三', reportCount: 2 })
+})
+
+it('loads lean profile with latest vitals reversed and aggregated abnormal counts', async () => {
+  db.findFirst.mockResolvedValueOnce({
+    id: 'person-1',
+    name: '父亲',
+    gender: '男',
+    birthDate: new Date('1960-01-01T00:00:00.000Z'),
+    relationLabel: '父亲',
+    heightCm: 170,
+    bloodType: 'A',
+    allergies: ['青霉素'],
+    chronicConditions: ['高血压'],
+    note: null,
+    _count: { reports: 2 },
+  })
+  mockPrisma.healthReport.findMany.mockResolvedValueOnce([
+    {
+      id: 'rep-2',
+      title: '2026 体检',
+      examDate: new Date('2026-05-01T00:00:00.000Z'),
+      institution: '协和',
+      reportType: 'ANNUAL_EXAM',
+      summaryText: null,
+      createdAt: new Date('2026-05-01T00:00:00.000Z'),
+      findings: [],
+      _count: { metrics: 12, findings: 0 },
+    },
+    {
+      id: 'rep-1',
+      title: '2025 体检',
+      examDate: new Date('2025-05-01T00:00:00.000Z'),
+      institution: '协和',
+      reportType: 'ANNUAL_EXAM',
+      summaryText: null,
+      createdAt: new Date('2025-05-01T00:00:00.000Z'),
+      findings: [],
+      _count: { metrics: 10, findings: 0 },
+    },
+  ])
+  mockPrisma.healthVitalLog.findMany.mockResolvedValueOnce([
+    { id: 'v-2', type: 'BLOOD_PRESSURE', measuredAt: new Date('2026-05-02T00:00:00.000Z'), valuePrimary: 132 },
+    { id: 'v-1', type: 'BLOOD_PRESSURE', measuredAt: new Date('2026-05-01T00:00:00.000Z'), valuePrimary: 128 },
+  ])
+  mockPrisma.healthVitalLog.findFirst.mockResolvedValueOnce({ valuePrimary: 70 })
+  mockPrisma.healthMetricResult.groupBy.mockResolvedValueOnce([{ reportId: 'rep-2', _count: { _all: 1 } }])
+  mockPrisma.healthMetricResult.findMany.mockResolvedValueOnce([
+    {
+      id: 'm-1',
+      reportId: 'rep-2',
+      rawName: '空腹血糖',
+      valueText: '6.8',
+      unit: 'mmol/L',
+      referenceRange: '3.9-6.1',
+      flag: 'HIGH',
+      metric: { category: '血糖代谢' },
+    },
+  ])
+
+  const profile = await HealthPersonService.getProfileForUser('user-1', 'person-1')
+
+  expect(mockPrisma.healthVitalLog.findMany).toHaveBeenCalledWith(
+    expect.objectContaining({ orderBy: { measuredAt: 'desc' }, take: 200 })
+  )
+  expect(profile.vitalLogs.map((v) => v.id)).toEqual(['v-1', 'v-2'])
+  expect(profile.person.bmi).toBe(24.2)
+  expect(profile.reports[0]).toMatchObject({ id: 'rep-2', metricCount: 12, abnormalCount: 1 })
+  expect(profile.reports[1]).toMatchObject({ id: 'rep-1', metricCount: 10, abnormalCount: 0 })
+  expect(profile.recentAbnormalHistory).toHaveLength(1)
+  expect(mockPrisma.healthMetricResult.findFirst).not.toHaveBeenCalled()
 })

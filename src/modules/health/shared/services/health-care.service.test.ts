@@ -84,4 +84,58 @@ describe('HealthCareService', () => {
       isOverdue: false,
     })
   })
+
+  it('queries latest 200 vitals in desc order and reverses back to chronological order', async () => {
+    db.healthVitalLog.findMany.mockResolvedValueOnce([
+      { id: 'v-2', measuredAt: new Date('2026-05-02T00:00:00Z'), valuePrimary: 130 },
+      { id: 'v-1', measuredAt: new Date('2026-05-01T00:00:00Z'), valuePrimary: 125 },
+    ])
+
+    const logs = await HealthCareService.listVitalsForUser('user-1', { personId: 'person-1' })
+
+    expect(db.healthVitalLog.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy: { measuredAt: 'desc' },
+        take: 200,
+      })
+    )
+    expect(logs.map((l) => l.id)).toEqual(['v-1', 'v-2'])
+  })
+
+  it('rejects physiologically invalid vital values', async () => {
+    await expect(
+      HealthCareService.createVitalForUser('user-1', {
+        personId: 'person-1',
+        type: 'BLOOD_PRESSURE',
+        valuePrimary: 90,
+        valueSecondary: 100,
+      })
+    ).rejects.toThrow('收缩压必须大于舒张压')
+
+    await expect(
+      HealthCareService.createVitalForUser('user-1', {
+        personId: 'person-1',
+        type: 'BLOOD_PRESSURE',
+        valuePrimary: 120,
+        valueSecondary: 80,
+        heartRate: 300,
+      })
+    ).rejects.toThrow('脉搏数值超出合理范围')
+
+    await expect(
+      HealthCareService.createVitalForUser('user-1', {
+        personId: 'person-1',
+        type: 'SPO2',
+        valuePrimary: 105,
+      })
+    ).rejects.toThrow('血氧饱和度应在 50%-100% 之间')
+
+    await expect(
+      HealthCareService.createVitalForUser('user-1', {
+        personId: 'person-1',
+        type: 'BLOOD_GLUCOSE',
+        valuePrimary: 60,
+      })
+    ).rejects.toThrow('血糖数值超出合理范围')
+  })
 })

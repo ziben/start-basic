@@ -4,6 +4,7 @@ import {
   Legend,
   Line,
   LineChart,
+  ReferenceArea,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -11,6 +12,7 @@ import {
   YAxis,
 } from 'recharts'
 import type { HealthVitalTypeValue } from '../../shared/services/health-care.service'
+import { computeNormalWeightBand } from '../../shared/vitals/vital-analytics'
 
 export interface VitalLogChartPoint {
   readonly id: string
@@ -26,9 +28,11 @@ export interface VitalLogChartPoint {
 export default function HealthVitalTrendChart({
   logs,
   vitalType,
+  heightCm,
 }: {
   logs: readonly VitalLogChartPoint[]
   vitalType: HealthVitalTypeValue
+  heightCm?: number | null
 }): ReactElement {
   const filtered = logs
     .filter((item) => item.type === vitalType)
@@ -46,6 +50,7 @@ export default function HealthVitalTrendChart({
   }
 
   const isBp = vitalType === 'BLOOD_PRESSURE'
+  const weightBand = vitalType === 'WEIGHT' ? computeNormalWeightBand(heightCm) : null
 
   return (
     <div className='h-[260px] w-full'>
@@ -69,6 +74,20 @@ export default function HealthVitalTrendChart({
               <ReferenceLine y={140} stroke='var(--destructive)' strokeDasharray='4 4' />
               <ReferenceLine y={90} stroke='rgb(245 158 11)' strokeDasharray='4 4' />
             </>
+          )}
+          {vitalType === 'BLOOD_GLUCOSE' && (
+            <>
+              <ReferenceLine y={3.9} stroke='rgb(59 130 246)' strokeDasharray='4 4' />
+              <ReferenceLine y={6.1} stroke='rgb(16 185 129)' strokeDasharray='4 4' />
+              <ReferenceLine y={7.8} stroke='rgb(245 158 11)' strokeDasharray='4 4' />
+            </>
+          )}
+          {vitalType === 'SPO2' && <ReferenceLine y={95} stroke='var(--destructive)' strokeDasharray='4 4' />}
+          {vitalType === 'HEART_RATE' && (
+            <ReferenceArea y1={60} y2={100} fill='rgb(16 185 129)' fillOpacity={0.08} />
+          )}
+          {weightBand && (
+            <ReferenceArea y1={weightBand.minKg} y2={weightBand.maxKg} fill='rgb(16 185 129)' fillOpacity={0.08} />
           )}
           <Tooltip
             content={({ active, payload }) => {

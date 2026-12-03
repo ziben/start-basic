@@ -75,6 +75,64 @@ function parseDateValue(value: string, label: string): Date {
   return parsed
 }
 
+function validateVitalValues(
+  type: HealthVitalTypeValue,
+  valuePrimary: number,
+  valueSecondary: number | undefined,
+  heartRate: number | undefined,
+  unit: string
+): void {
+  if (!Number.isFinite(valuePrimary) || valuePrimary <= 0) {
+    throw new Error('测量数值必须大于 0')
+  }
+
+  if (type === 'BLOOD_PRESSURE') {
+    if (valueSecondary === undefined || !Number.isFinite(valueSecondary) || valueSecondary <= 0) {
+      throw new Error('血压记录需同时填写收缩压和舒张压')
+    }
+    if (valuePrimary < 40 || valuePrimary > 300) {
+      throw new Error('收缩压数值超出合理范围（40-300 mmHg）')
+    }
+    if (valueSecondary < 20 || valueSecondary > 200) {
+      throw new Error('舒张压数值超出合理范围（20-200 mmHg）')
+    }
+    if (valuePrimary <= valueSecondary) {
+      throw new Error('收缩压必须大于舒张压')
+    }
+    if (heartRate !== undefined && (!Number.isInteger(heartRate) || heartRate < 20 || heartRate > 250)) {
+      throw new Error('脉搏数值超出合理范围（20-250 次/分）')
+    }
+    return
+  }
+
+  if (type === 'BLOOD_GLUCOSE') {
+    const isMgDl = unit.toLowerCase().includes('mg')
+    const [minVal, maxVal, unitHint] = isMgDl ? [10, 800, 'mg/dL'] : [0.5, 45, 'mmol/L']
+    if (valuePrimary < minVal || valuePrimary > maxVal) {
+      throw new Error(`血糖数值超出合理范围（${minVal}-${maxVal} ${unitHint}）`)
+    }
+    return
+  }
+
+  if (type === 'WEIGHT') {
+    if (valuePrimary < 1 || valuePrimary > 400) {
+      throw new Error('体重数值超出合理范围（1-400 kg）')
+    }
+    return
+  }
+
+  if (type === 'HEART_RATE') {
+    if (valuePrimary < 20 || valuePrimary > 250) {
+      throw new Error('心率数值超出合理范围（20-250 次/分）')
+    }
+    return
+  }
+
+  if (type === 'SPO2' && (valuePrimary < 50 || valuePrimary > 100)) {
+    throw new Error('血氧饱和度应在 50%-100% 之间')
+  }
+}
+
 export const HealthCareService = {
   // === 用药记录 ===
   async listMedicationsForUser(userId: string, personId: string) {
@@ -165,30 +223,25 @@ export const HealthCareService = {
     const days = input.days && input.days > 0 ? Math.min(input.days, 365) : 180
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000)
 
-    return prisma.healthVitalLog.findMany({
+    const rows = await prisma.healthVitalLog.findMany({
       where: {
         personId: input.personId,
         measuredAt: { gte: since },
         ...(input.type ? { type: input.type } : {}),
       },
-      orderBy: { measuredAt: 'asc' },
+      orderBy: { measuredAt: 'desc' },
       take: 200,
     })
+
+    return rows.reverse()
   },
 
   async createVitalForUser(userId: string, input: CreateHealthVitalInput) {
     await assertPersonOwned(userId, input.personId)
-    if (!Number.isFinite(input.valuePrimary) || input.valuePrimary <= 0) {
-      throw new Error('测量数值必须大于 0')
-    }
-    if (input.type === 'BLOOD_PRESSURE') {
-      if (input.valueSecondary === undefined || !Number.isFinite(input.valueSecondary) || input.valueSecondary <= 0) {
-        throw new Error('血压记录需同时填写收缩压和舒张压')
-      }
-    }
+    const unit = input.unit?.trim() || DEFAULT_VITAL_UNITS[input.type]
+    validateVitalValues(input.type, input.valuePrimary, input.valueSecondary, input.heartRate, unit)
 
     const measuredAt = input.measuredAt ? parseDateValue(input.measuredAt, '测量时间') : new Date()
-    const unit = input.unit?.trim() || DEFAULT_VITAL_UNITS[input.type]
 
     const created = await prisma.healthVitalLog.create({
       data: {

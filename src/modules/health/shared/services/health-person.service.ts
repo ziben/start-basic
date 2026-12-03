@@ -25,8 +25,6 @@ export interface UpdateHealthPersonInput {
   readonly note?: string | null
 }
 
-const ABNORMAL_FLAGS = new Set(['LOW', 'HIGH', 'ABNORMAL'])
-
 const personSelect = {
   id: true,
   name: true,
@@ -140,17 +138,26 @@ export const HealthPersonService = {
 
     const since180Days = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000)
 
-    const [reports, medications, vitalLogs, followUps] = await Promise.all([
+    const [reports, medications, recentVitalRowsDesc, latestWeightVital, followUps] = await Promise.all([
       prisma.healthReport.findMany({
         where: { userId, personId, deletedAt: null },
         orderBy: [{ examDate: 'desc' }, { createdAt: 'desc' }],
-        include: {
-          metrics: {
-            orderBy: { orderIndex: 'asc' },
-            include: { metric: true },
-          },
+        select: {
+          id: true,
+          title: true,
+          examDate: true,
+          institution: true,
+          reportType: true,
+          summaryText: true,
+          createdAt: true,
           findings: {
             orderBy: { createdAt: 'asc' },
+          },
+          _count: {
+            select: {
+              metrics: true,
+              findings: true,
+            },
           },
         },
       }),
@@ -160,8 +167,13 @@ export const HealthPersonService = {
       }),
       prisma.healthVitalLog.findMany({
         where: { personId, measuredAt: { gte: since180Days } },
-        orderBy: { measuredAt: 'asc' },
-        take: 100,
+        orderBy: { measuredAt: 'desc' },
+        take: 200,
+      }),
+      prisma.healthVitalLog.findFirst({
+        where: { personId, type: 'WEIGHT' },
+        orderBy: { measuredAt: 'desc' },
+        select: { valuePrimary: true },
       }),
       prisma.healthFollowUp.findMany({
         where: { personId },
@@ -169,12 +181,58 @@ export const HealthPersonService = {
       }),
     ])
 
+    const vitalLogs = [...recentVitalRowsDesc].reverse()
+    const reportIds = reports.map((r) => r.id)
+    const recentReportIds = reports.slice(0, 3).map((r) => r.id)
+
+    const [abnormalCounts, recentAbnormalRows, fallbackWeightMetric] = await Promise.all([
+      reportIds.length > 0
+        ? prisma.healthMetricResult.groupBy({
+            by: ['reportId'],
+            where: {
+              reportId: { in: reportIds },
+              flag: { in: ['LOW', 'HIGH', 'ABNORMAL'] },
+            },
+            _count: { _all: true },
+          })
+        : Promise.resolve([]),
+      recentReportIds.length > 0
+        ? prisma.healthMetricResult.findMany({
+            where: {
+              reportId: { in: recentReportIds },
+              flag: { in: ['LOW', 'HIGH', 'ABNORMAL'] },
+            },
+            orderBy: { orderIndex: 'asc' },
+            include: { metric: true },
+          })
+        : Promise.resolve([]),
+      latestWeightVital === null && reportIds.length > 0
+        ? prisma.healthMetricResult.findFirst({
+            where: {
+              report: { userId, personId, deletedAt: null },
+              metric: { code: 'weight' },
+              numericValue: { not: null },
+            },
+            orderBy: [{ report: { examDate: 'desc' } }, { report: { createdAt: 'desc' } }],
+            select: { numericValue: true },
+          })
+        : Promise.resolve(null),
+    ])
+
+    type RecentAbnormalRow = (typeof recentAbnormalRows)[number]
+    const abnormalCountMap = new Map(abnormalCounts.map((item) => [item.reportId, item._count._all]))
+    const recentAbnormalsByReport = new Map<string, RecentAbnormalRow[]>()
+    for (const metric of recentAbnormalRows) {
+      const bucket = recentAbnormalsByReport.get(metric.reportId)
+      if (bucket) {
+        bucket.push(metric)
+      } else {
+        recentAbnormalsByReport.set(metric.reportId, [metric])
+      }
+    }
+
     const personDto = toPersonDto(personRow)
-    const latestWeightVital = [...vitalLogs].reverse().find((v) => v.type === 'WEIGHT')
-    const latestWeightMetric = reports
-      .flatMap((r) => r.metrics)
-      .find((m) => m.metric?.code === 'weight' && typeof m.numericValue === 'number' && Number.isFinite(m.numericValue))
-    const latestWeightKg = latestWeightVital?.valuePrimary ?? latestWeightMetric?.numericValue ?? null
+    const latestWeightKg = latestWeightVital?.valuePrimary ?? fallbackWeightMetric?.numericValue ?? null
     const bmi =
       personDto.heightCm && personDto.heightCm > 0 && latestWeightKg && latestWeightKg > 0
         ? Number((latestWeightKg / (personDto.heightCm / 100) ** 2).toFixed(1))
@@ -182,19 +240,17 @@ export const HealthPersonService = {
 
     const latestReport = reports[0]
     const latestAbnormalMetrics = latestReport
-      ? latestReport.metrics
-          .filter((m) => ABNORMAL_FLAGS.has(m.flag))
-          .map((m) => ({
-            id: m.id,
-            reportId: latestReport.id,
-            reportTitle: latestReport.title,
-            rawName: m.rawName,
-            category: m.metric?.category ?? null,
-            valueText: m.valueText,
-            unit: m.unit,
-            referenceRange: m.referenceRange,
-            flag: m.flag,
-          }))
+      ? (recentAbnormalsByReport.get(latestReport.id) ?? []).map((m) => ({
+          id: m.id,
+          reportId: latestReport.id,
+          reportTitle: latestReport.title,
+          rawName: m.rawName,
+          category: m.metric?.category ?? null,
+          valueText: m.valueText,
+          unit: m.unit,
+          referenceRange: m.referenceRange,
+          flag: m.flag,
+        }))
       : []
 
     const recentAbnormalHistory = reports
@@ -204,16 +260,14 @@ export const HealthPersonService = {
         title: report.title,
         examDate: report.examDate,
         institution: report.institution,
-        abnormalMetrics: report.metrics
-          .filter((m) => ABNORMAL_FLAGS.has(m.flag))
-          .map((m) => ({
-            id: m.id,
-            rawName: m.rawName,
-            valueText: m.valueText,
-            unit: m.unit,
-            referenceRange: m.referenceRange,
-            flag: m.flag,
-          })),
+        abnormalMetrics: (recentAbnormalsByReport.get(report.id) ?? []).map((m) => ({
+          id: m.id,
+          rawName: m.rawName,
+          valueText: m.valueText,
+          unit: m.unit,
+          referenceRange: m.referenceRange,
+          flag: m.flag,
+        })),
       }))
       .filter((entry) => entry.abnormalMetrics.length > 0)
 
@@ -248,9 +302,9 @@ export const HealthPersonService = {
         institution: report.institution,
         reportType: report.reportType,
         summaryText: report.summaryText,
-        metricCount: report.metrics.length,
-        abnormalCount: report.metrics.filter((m) => ABNORMAL_FLAGS.has(m.flag)).length,
-        findingCount: report.findings.length,
+        metricCount: report._count.metrics,
+        abnormalCount: abnormalCountMap.get(report.id) ?? 0,
+        findingCount: report._count.findings,
         createdAt: report.createdAt,
       })),
       findings,
