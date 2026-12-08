@@ -1,9 +1,16 @@
 import { createAdminSidebarData, createSidebarData } from '~/components/layout/data/sidebar-data'
-import type { NavItem, SerializableNavItem, SerializableSidebarData, SidebarData } from '~/components/layout/types'
+import type {
+  NavItem,
+  SerializableNavItem,
+  SerializableNavLink,
+  SerializableSidebarData,
+  SidebarData,
+} from '~/components/layout/types'
+import type { AuthSessionUser } from '~/modules/auth/shared/lib/request-session'
 
 export type SidebarScope = 'APP' | 'ADMIN'
 
-function serializeIcon(value: unknown): string {
+export function serializeIcon(value: unknown): string {
   if (!value) return ''
   if (typeof value === 'string') return value
   if (typeof value === 'function') {
@@ -17,28 +24,32 @@ function serializeIcon(value: unknown): string {
   return String(value)
 }
 
-function serializeNavItems(items: NavItem[]): SerializableNavItem[] {
-  return items.map((item) => {
+function serializeNavLink(item: {
+  title: string
+  url: unknown
+  badge?: string
+  icon?: unknown
+}): SerializableNavLink {
+  return {
+    title: item.title,
+    url: String(item.url || ''),
+    badge: item.badge,
+    icon: serializeIcon(item.icon),
+  }
+}
+
+export function serializeNavItems(items: NavItem[]): SerializableNavItem[] {
+  return (items || []).map((item) => {
     if ('items' in item && item.items) {
       return {
         title: item.title,
         badge: item.badge,
         icon: serializeIcon(item.icon),
-        items: item.items.map((child) => ({
-          title: child.title,
-          url: String(child.url || ''),
-          badge: child.badge,
-          icon: serializeIcon(child.icon),
-        })),
+        items: item.items.map((sub) => serializeNavLink(sub)),
       }
     }
 
-    return {
-      title: item.title,
-      url: String(item.url || ''),
-      badge: item.badge,
-      icon: serializeIcon(item.icon),
-    }
+    return serializeNavLink(item)
   })
 }
 
@@ -61,18 +72,26 @@ function createFallbackSidebarData(scope: SidebarScope): SerializableSidebarData
   return serializeSidebarData(scope === 'ADMIN' ? createAdminSidebarData(t) : createSidebarData(t))
 }
 
-export async function loadSidebarData(scope: SidebarScope): Promise<SerializableSidebarData> {
+export async function loadSidebarData(
+  scope: SidebarScope,
+  prefetchedUser?: AuthSessionUser | null
+): Promise<SerializableSidebarData> {
   const { getRequest } = await import('@tanstack/react-start/server')
   const { auth } = await import('../../../auth/shared/lib/auth')
   const { getSidebarData } = await import('./server-utils')
 
   try {
-    const { headers } = getRequest()!
-    const session = await auth.api.getSession({ headers })
-    const userId = session?.user?.id
-    const role = session?.user?.role || 'public'
+    let resolvedUser = prefetchedUser
+    if (!resolvedUser) {
+      const { headers } = getRequest()!
+      const session = await auth.api.getSession({ headers })
+      resolvedUser = session?.user ?? null
+    }
 
-    return serializeSidebarData(await getSidebarData(userId, role, scope))
+    const userId = resolvedUser?.id
+    const role = resolvedUser?.role || 'public'
+
+    return serializeSidebarData(await getSidebarData(userId, role, scope, resolvedUser))
   } catch (error) {
     if (scope === 'ADMIN') throw error
     console.error('Error fetching sidebar data:', error)

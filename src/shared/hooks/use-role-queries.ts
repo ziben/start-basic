@@ -6,12 +6,16 @@ import { roleQueryKeys, sidebarQueryKeys } from '~/shared/lib/query-keys'
 /**
  * 获取系统角色列表（支持分页和过滤）
  */
-export function useRoles(params: { page?: number; pageSize?: number; filter?: string } = {}) {
+export function useRoles(
+  params: { page?: number; pageSize?: number; filter?: string } = {},
+  options?: { enabled?: boolean }
+) {
   return useQuery({
     queryKey: roleQueryKeys.list(params),
     queryFn: async () => {
       return await getRolesFn({ data: params })
     },
+    enabled: options?.enabled ?? true,
     placeholderData: (previousData) => previousData,
   })
 }

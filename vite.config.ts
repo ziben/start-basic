@@ -69,8 +69,13 @@ export default defineConfig(({ command }) => {
                 },
                 { name: 'vendor-recharts', test: /node_modules[\\/](recharts|d3-.*)[\\/]/, priority: 20 },
                 {
+                  name: 'vendor-overlays',
+                  test: /node_modules[\\/](cmdk|vaul)[\\/]/,
+                  priority: 18,
+                },
+                {
                   name: 'vendor-ui',
-                  test: /node_modules[\\/](radix-ui|@radix-ui|lucide-react|cmdk|vaul|sonner)[\\/]/,
+                  test: /node_modules[\\/](radix-ui|@radix-ui|lucide-react|sonner)[\\/]/,
                   priority: 15,
                 },
                 {

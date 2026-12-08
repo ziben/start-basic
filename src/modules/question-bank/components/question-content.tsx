@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import rehypeRaw from 'rehype-raw'
 import type { QuestionContent, QuestionPart } from '../shared/domain'
@@ -83,11 +84,13 @@ function sanitizeQuestionMarkup() {
     walk(tree)
   }
 }
-export function QuestionMarkdown({ content }: { content: string }) {
+const REHYPE_PLUGINS = [rehypeRaw, sanitizeQuestionMarkup]
+
+export const QuestionMarkdown = memo(function QuestionMarkdown({ content }: { content: string }) {
   return (
     <div className='qb-content space-y-2 break-words [&_img]:my-2 [&_img]:max-h-80 [&_img]:max-w-full [&_img]:object-contain [&_math]:text-lg [&_ol]:list-inside [&_ol]:list-decimal [&_ul]:list-inside [&_ul]:list-disc'>
       <ReactMarkdown
-        rehypePlugins={[rehypeRaw, sanitizeQuestionMarkup]}
+        rehypePlugins={REHYPE_PLUGINS}
         allowedElements={allowedElements}
         unwrapDisallowed={false}
         urlTransform={questionUrlTransform}
@@ -96,7 +99,7 @@ export function QuestionMarkdown({ content }: { content: string }) {
       </ReactMarkdown>
     </div>
   )
-}
+})
 function Part({ part, answers, number }: { part: QuestionPart | QuestionContent; answers: boolean; number?: number }) {
   return (
     <div className='space-y-2'>
@@ -127,7 +130,13 @@ function Part({ part, answers, number }: { part: QuestionPart | QuestionContent;
     </div>
   )
 }
-export function QuestionContentView({ content, answers = false }: { content: QuestionContent; answers?: boolean }) {
+export const QuestionContentView = memo(function QuestionContentView({
+  content,
+  answers = false,
+}: {
+  content: QuestionContent
+  answers?: boolean
+}) {
   return (
     <div className='space-y-4'>
       {content.type === 'COMPOSITE' ? (
@@ -142,4 +151,4 @@ export function QuestionContentView({ content, answers = false }: { content: Que
       )}
     </div>
   )
-}
+})

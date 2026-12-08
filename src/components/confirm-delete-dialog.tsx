@@ -39,23 +39,31 @@ export function ConfirmDeleteDialog({
   onOpenChange,
   title,
   description,
-  confirmText = 'Delete',
-  cancelText = 'Cancel',
+  confirmText = '删除',
+  cancelText = '取消',
   onConfirm,
   isLoading = false,
   className,
   confirmWord,
   itemCount = 1,
-  itemName = 'item',
+  itemName = '项目',
   showWarningAlert = true,
-  warningTitle = 'Warning!',
-  warningDescription = 'Please be careful, this operation can not be rolled back.',
+  warningTitle = '警告',
+  warningDescription = '请谨慎操作，删除后数据将无法恢复。',
 }: ConfirmDeleteDialogProps) {
   const [inputValue, setInputValue] = useState('')
+  const [prevOpen, setPrevOpen] = useState(open)
+
+  if (prevOpen !== open) {
+    setPrevOpen(open)
+    if (!open) {
+      setInputValue('')
+    }
+  }
 
   const handleConfirm = () => {
     if (confirmWord && inputValue.trim() !== confirmWord) {
-      toast.error(`Please type "${confirmWord}" to confirm.`)
+      toast.error(`请输入 "${confirmWord}" 以确认删除`)
       return
     }
     onConfirm()
@@ -72,15 +80,14 @@ export function ConfirmDeleteDialog({
 
   const defaultTitle = (
     <span className='text-destructive'>
-      <AlertTriangle className='me-1 inline-block stroke-destructive' size={18} /> Delete {itemCount}{' '}
-      {itemCount > 1 ? `${itemName}s` : itemName}
+      <AlertTriangle className='me-1 inline-block stroke-destructive' size={18} /> 删除 {itemCount} 个{itemName}
     </span>
   )
 
   const defaultDescription = (
     <>
-      Are you sure you want to delete the selected {itemCount > 1 ? `${itemName}s` : itemName}? <br />
-      This action cannot be undone.
+      确定要删除选中的 {itemCount} 个{itemName}吗？<br />
+      此操作无法撤销。
     </>
   )
 
@@ -95,11 +102,11 @@ export function ConfirmDeleteDialog({
 
               {confirmWord && (
                 <Label className='my-4 flex flex-col items-start gap-1.5'>
-                  <span>Confirm by typing "{confirmWord}":</span>
+                  <span>请输入 &ldquo;{confirmWord}&rdquo; 确认：</span>
                   <Input
                     value={inputValue}
                     onChange={(e) => setInputValue(e.target.value)}
-                    placeholder={`Type "${confirmWord}" to confirm.`}
+                    placeholder={`输入 "${confirmWord}" 确认操作`}
                     disabled={isLoading}
                   />
                 </Label>
@@ -124,6 +131,3 @@ export function ConfirmDeleteDialog({
     </AlertDialog>
   )
 }
-
-
-

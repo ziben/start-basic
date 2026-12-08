@@ -31,3 +31,15 @@ export function getDatabaseUrl(options?: GetDatabaseUrlOptions): string {
 
   return normalizeDatabaseUrl(fromEnv, cwd)
 }
+
+export function getDirectDatabaseUrl(options?: GetDatabaseUrlOptions): string {
+  const cwd = options?.cwd ?? process.cwd()
+  const env = options?.env ?? process.env
+  const fromEnv = env.DIRECT_URL?.trim() || env.DATABASE_URL_UNPOOLED?.trim()
+
+  if (fromEnv) {
+    return normalizeDatabaseUrl(fromEnv, cwd)
+  }
+
+  return getDatabaseUrl(options)
+}

@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { tableSearchSchema } from '@/shared/schemas/search-params.schema'
-import { AdminSession } from '~/modules/admin'
+import { AdminSession } from '~/modules/identity'
 
 export const Route = createFileRoute('/_authenticated/admin/session')({
   validateSearch: tableSearchSchema,

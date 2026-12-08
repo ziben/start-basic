@@ -58,7 +58,6 @@ export function ConfigDrawer() {
           size='icon'
           variant='ghost'
           aria-label={t('themeDrawer.open')}
-          aria-describedby='config-drawer-description'
           className='rounded-full'
         >
           <Settings aria-hidden='true' />
@@ -100,7 +99,13 @@ function SectionTitle({
     <div className={cn('mb-2 flex items-center gap-2 text-sm font-semibold text-muted-foreground', className)}>
       {title}
       {showReset && onReset && (
-        <Button size='icon' variant='secondary' className='size-4 rounded-full' onClick={onReset}>
+        <Button
+          size='icon'
+          variant='secondary'
+          className='size-4 rounded-full'
+          aria-label={`重置${title}`}
+          onClick={onReset}
+        >
           <RotateCcw className='size-3' />
         </Button>
       )}

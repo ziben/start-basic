@@ -63,6 +63,7 @@ model AuditLog {
 
   @@index([createdAt])
   @@index([actorUserId])
+  @@index([actorUserId, createdAt])
   @@index([organizationId, createdAt])
   @@index([requestId])
   @@index([targetType, targetId])
@@ -87,6 +88,8 @@ model SystemConfig {
 
   changes     SystemConfigChange[]
 
+  @@index([isEnabled, isPublic])
+  @@index([category])
   @@map("system_config")
 }
 

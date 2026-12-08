@@ -56,7 +56,7 @@ export function HealthReportsPage(): ReactElement {
   }
 
   return (
-    <AppHeaderMain fixed>
+    <AppHeaderMain>
       <div className='mb-4 flex flex-wrap items-center justify-between gap-3'>
         <div>
           <h2 className='text-2xl font-bold tracking-tight'>体检报告</h2>

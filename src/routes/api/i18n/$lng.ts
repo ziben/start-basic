@@ -1,16 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { messages } from '~/i18n'
+import { getCachedLocaleBundle, setCachedLocaleBundle } from '~/i18n/locale-cache'
 
 const LOCALE_PATTERN = /^[a-zA-Z]{2,5}(?:-[a-zA-Z0-9]{2,8})?$/
-const CACHE_TTL_MS = 60_000
-const MAX_CACHED_LOCALES = 32
-
-type CachedBundle = {
-  expiresAt: number
-  payload: Record<string, unknown>
-}
-
-const localeCache = new Map<string, CachedBundle>()
 
 export function isValidLocaleParam(lng: string | undefined): lng is string {
   return typeof lng === 'string' && LOCALE_PATTERN.test(lng)
@@ -24,29 +16,6 @@ export function resolveFallbackBundle(lng: string): Record<string, unknown> {
   return bundle && typeof bundle === 'object' ? (bundle as Record<string, unknown>) : {}
 }
 
-function getCachedBundle(lng: string): Record<string, unknown> | null {
-  const cached = localeCache.get(lng)
-  if (!cached) return null
-  if (Date.now() >= cached.expiresAt) {
-    localeCache.delete(lng)
-    return null
-  }
-  return cached.payload
-}
-
-function setCachedBundle(lng: string, payload: Record<string, unknown>): void {
-  if (localeCache.size >= MAX_CACHED_LOCALES && !localeCache.has(lng)) {
-    const oldestKey = localeCache.keys().next().value
-    if (oldestKey !== undefined) {
-      localeCache.delete(oldestKey)
-    }
-  }
-  localeCache.set(lng, {
-    expiresAt: Date.now() + CACHE_TTL_MS,
-    payload,
-  })
-}
-
 export const Route = createFileRoute('/api/i18n/$lng')({
   server: {
     handlers: {
@@ -56,7 +25,7 @@ export const Route = createFileRoute('/api/i18n/$lng')({
           return new Response('Invalid locale', { status: 400 })
         }
 
-        const cached = getCachedBundle(lng)
+        const cached = getCachedLocaleBundle(lng)
         if (cached) {
           return Response.json(cached, {
             headers: { 'Cache-Control': 'public, max-age=300' },
@@ -74,7 +43,7 @@ export const Route = createFileRoute('/api/i18n/$lng')({
             if (rows && rows.length > 0) {
               const result: Record<string, string> = {}
               for (const r of rows) result[r.key] = r.value
-              setCachedBundle(lng, result)
+              setCachedLocaleBundle(lng, result)
               return Response.json(result, {
                 headers: { 'Cache-Control': 'public, max-age=300' },
               })
@@ -84,7 +53,7 @@ export const Route = createFileRoute('/api/i18n/$lng')({
           }
 
           const bundle = resolveFallbackBundle(lng)
-          setCachedBundle(lng, bundle)
+          setCachedLocaleBundle(lng, bundle)
           return Response.json(bundle, {
             headers: { 'Cache-Control': 'public, max-age=300' },
           })

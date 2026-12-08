@@ -20,7 +20,7 @@ export function MobileLoginPage() {
   return (
     <div className='flex min-h-screen flex-col bg-background p-6'>
       <header className='flex h-12 items-center'>
-        <Button variant='ghost' size='icon' onClick={() => navigate({ to: '/m' })}>
+        <Button variant='ghost' size='icon' aria-label='返回' onClick={() => navigate({ to: '/m' })}>
           <ArrowLeft className='h-5 w-5' />
         </Button>
       </header>
@@ -59,8 +59,14 @@ export function MobileLoginPage() {
 
       <footer className='py-6 text-center'>
         <p className='text-xs text-muted-foreground'>
-          登录即代表同意 <span className='text-primary hover:underline'>用户协议</span> 和{' '}
-          <span className='text-primary hover:underline'>隐私策略</span>
+          登录即代表同意{' '}
+          <Link to='/terms' className='text-primary underline-offset-4 hover:underline'>
+            用户协议
+          </Link>{' '}
+          和{' '}
+          <Link to='/privacy' className='text-primary underline-offset-4 hover:underline'>
+            隐私策略
+          </Link>
         </p>
       </footer>
     </div>

@@ -36,17 +36,14 @@ function DataTableBulkActionsInner<TData extends RowData>({
   const toolbarRef = useRef<HTMLDivElement>(null)
   const [announcement, setAnnouncement] = useState('')
 
-  // Announce selection changes to screen readers
   useEffect(() => {
     if (selectedCount > 0) {
-      const message = `${selectedCount} ${entityName}${selectedCount > 1 ? 's' : ''} selected. Bulk actions toolbar is available.`
+      const message = `已选择 ${selectedCount} 个${entityName}，可使用批量操作工具栏。`
 
-      // Use queueMicrotask to defer state update and avoid cascading renders
       queueMicrotask(() => {
         setAnnouncement(message)
       })
 
-      // Clear announcement after a delay
       const timer = setTimeout(() => setAnnouncement(''), 3000)
       return () => clearTimeout(timer)
     }
@@ -128,7 +125,7 @@ function DataTableBulkActionsInner<TData extends RowData>({
       <div
         ref={toolbarRef}
         role='toolbar'
-        aria-label={`Bulk actions for ${selectedCount} selected ${entityName}${selectedCount > 1 ? 's' : ''}`}
+        aria-label={`已选择 ${selectedCount} 个${entityName}的批量操作`}
         aria-describedby='bulk-actions-description'
         tabIndex={-1}
         onKeyDown={handleKeyDown}
@@ -137,7 +134,7 @@ function DataTableBulkActionsInner<TData extends RowData>({
             ? 'fixed bottom-6 left-1/2 z-50 -translate-x-1/2'
             : 'absolute bottom-6 left-1/2 z-20 -translate-x-1/2',
           'rounded-xl',
-          'transition-all delay-100 duration-300 ease-out hover:scale-105',
+          'transition-opacity duration-200 ease-out',
           'focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none'
         )}
       >
@@ -156,7 +153,7 @@ function DataTableBulkActionsInner<TData extends RowData>({
                 size='icon'
                 onClick={handleClearSelection}
                 className='size-6 rounded-full'
-                aria-label='Clear selection'
+                aria-label='清除选中项'
                 title='清除选中项（ESC）'
               >
                 <X />
@@ -172,7 +169,7 @@ function DataTableBulkActionsInner<TData extends RowData>({
 
           <div className='flex items-center gap-x-1 text-sm' id='bulk-actions-description'>
             已选择
-            <Badge variant='default' className='min-w-8 rounded-lg' aria-label={`${selectedCount} selected`}>
+            <Badge variant='default' className='min-w-8 rounded-lg' aria-label={`已选 ${selectedCount} 项`}>
               {selectedCount}
             </Badge>{' '}
             <span className='hidden sm:inline'>{entityName}</span>

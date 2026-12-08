@@ -1,54 +1,27 @@
 import { Link } from '@tanstack/react-router'
-import { Menu, X } from 'lucide-react'
-import { cn } from '@/shared/lib/utils'
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar'
-import { Button } from '../ui/button'
 
 export function AdminTitle() {
   const { setOpenMobile } = useSidebar()
   return (
     <SidebarMenu>
       <SidebarMenuItem>
-        <SidebarMenuButton size='lg' className='gap-0 py-0 hover:bg-transparent active:bg-transparent' asChild>
-          <div>
-            <Link
-              to='/admin'
-              onClick={() => setOpenMobile(false)}
-              className='grid flex-1 text-start text-sm leading-tight'
-            >
-              <span className='truncate font-bold'>管理后台</span>
-              <span className='truncate text-xs'>Admin Console</span>
-            </Link>
-            <ToggleSidebar />
-          </div>
+        <SidebarMenuButton
+          size='lg'
+          className='h-11 gap-2.5 rounded-xl border border-sidebar-border bg-background px-3 py-2 hover:bg-background active:bg-background group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-md group-data-[collapsible=icon]:px-0'
+          asChild
+        >
+          <Link to='/admin/dashboard' onClick={() => setOpenMobile(false)}>
+            <span
+              className='size-6 shrink-0 rounded-full bg-[linear-gradient(135deg,#f6b23c,#ef7f2b_55%,#2e3140_55%)]'
+              aria-hidden='true'
+            />
+            <span className='min-w-0 flex-1 truncate text-start text-[14.5px] font-semibold group-data-[collapsible=icon]:hidden'>
+              管理后台
+            </span>
+          </Link>
         </SidebarMenuButton>
       </SidebarMenuItem>
     </SidebarMenu>
   )
 }
-
-function ToggleSidebar({ className, onClick, ...props }: React.ComponentProps<typeof Button>) {
-  const { toggleSidebar } = useSidebar()
-
-  return (
-    <Button
-      data-sidebar='trigger'
-      data-slot='sidebar-trigger'
-      variant='ghost'
-      size='icon'
-      className={cn('aspect-square size-8 max-md:scale-125', className)}
-      onClick={(event) => {
-        onClick?.(event)
-        toggleSidebar()
-      }}
-      {...props}
-    >
-      <X className='md:hidden' />
-      <Menu className='max-md:hidden' />
-      <span className='sr-only'>切换侧边栏</span>
-    </Button>
-  )
-}
-
-
-

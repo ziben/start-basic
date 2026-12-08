@@ -8,6 +8,7 @@ import { NavigationProgress } from '~/components/navigation-progress'
 import { Toaster } from '~/components/ui/sonner'
 import { AppProviders } from '~/shared/context/app-providers'
 import { useRouteSeoSync } from '~/shared/hooks/use-route-seo-sync'
+import { CACHE_TIME } from '~/shared/lib/query-client'
 import { userQueryKeys } from '~/shared/lib/query-keys'
 import { getCurrentUserFn } from '~/shared/server-fns/auth.fn'
 import { reportWebVitals } from '~/shared/utils/performance'
@@ -33,10 +34,11 @@ export const Route = createRootRouteWithContext<{
   user: Awaited<ReturnType<typeof getCurrentUserFn>>
 }>()({
   beforeLoad: async ({ context }) => {
-    const user = await context.queryClient.fetchQuery({
+    const user = await context.queryClient.ensureQueryData({
       queryKey: userQueryKeys.current,
       queryFn: ({ signal }) => getCurrentUserFn({ signal }),
-    }) // we're using react-query for caching, see router.tsx
+      staleTime: CACHE_TIME.SHORT,
+    })
     return { user }
   },
   head: () => ({
@@ -103,7 +105,7 @@ function RootComponent(): React.ReactElement {
 
 function RootDocument({ children }: { children: React.ReactNode }): React.ReactElement {
   return (
-    <html suppressHydrationWarning>
+    <html lang='zh-CN' suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -115,7 +117,7 @@ function RootDocument({ children }: { children: React.ReactNode }): React.ReactE
             __html: `
               (function() {
                 try {
-                  var theme = document.cookie.match(/vite-ui-theme=([^;]+)/)?.[1] || 'system';
+                  var theme = document.cookie.match(/vite-ui-theme=([^;]+)/)?.[1] || 'light';
                   var isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
                   if (isDark) {
                     document.documentElement.classList.add('dark');

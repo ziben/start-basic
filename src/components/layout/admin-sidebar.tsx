@@ -9,6 +9,8 @@ import { createAdminSidebarData } from '@/components/layout/data/sidebar-data'
 import { NavGroup as NavGroupComponent } from '@/components/layout/nav-group'
 import { NavUser } from '@/components/layout/nav-user'
 import { AdminTitle } from './admin-title'
+import { ShellBrand } from './shell-brand'
+import { SidebarSkeleton } from './sidebar-skeleton'
 import type { NavGroup as NavGroupType } from './types'
 
 export function AdminSidebar(): ReactElement {
@@ -17,16 +19,19 @@ export function AdminSidebar(): ReactElement {
 
   const { data: sidebarData, isLoading } = useDynamicSidebar(iconResolver, 'ADMIN')
 
-  const fallbackData = createAdminSidebarData((key) => key)
-
-  // 用户信息
-  const userData = {
-    name: user?.name || 'Admin',
-    email: user?.email || '',
-    avatar: user?.image || '/avatars/admin.jpg',
+  if (isLoading) {
+    return <SidebarSkeleton collapsible={collapsible} variant={variant} />
   }
 
-  const baseGroups = isLoading || sidebarData.navGroups.length === 0 ? fallbackData.navGroups : sidebarData.navGroups
+  const fallbackData = createAdminSidebarData((key) => key)
+
+  const userData = {
+    name: user?.name || '管理员',
+    email: user?.email || '',
+    avatar: user?.image || undefined,
+  }
+
+  const baseGroups = sidebarData.navGroups.length === 0 ? fallbackData.navGroups : sidebarData.navGroups
   const groupsWithLogs: NavGroupType[] = mergeRequiredAdminGroups(baseGroups, fallbackData.navGroups, 'ADMIN')
 
   return (
@@ -41,6 +46,7 @@ export function AdminSidebar(): ReactElement {
       </SidebarContent>
       <SidebarFooter>
         <NavUser user={userData} />
+        <ShellBrand name='Start Basic' plan='管理端' />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

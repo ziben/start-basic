@@ -1,16 +1,16 @@
 import type { ReactElement } from 'react'
 import { iconResolver } from '@/shared/utils/icon-resolver'
-import { Activity, BookOpen, LayoutDashboard, ListTodo, MessagesSquare, Package, Users } from 'lucide-react'
+import { Activity, BookOpen, LayoutDashboard, Settings, Users } from 'lucide-react'
 import { useSidebar } from '~/modules/admin/shared/sidebar'
 import { useLayout } from '~/shared/context/layout-provider'
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarRail } from '@/components/ui/sidebar'
 import { NavGroup as NavGroupComponent } from '@/components/layout/nav-group'
 import { NavUser } from '@/components/layout/nav-user'
 import { AppTitle } from './app-title'
+import { ShellBrand } from './shell-brand'
 import { SidebarSkeleton } from './sidebar-skeleton'
 import type { NavGroup as NavGroupType } from './types'
 
-// 应用程序专用侧边栏默认数据（回退或初始状态用）
 function createDefaultAppSidebarData(): { navGroups: NavGroupType[] } {
   return {
     navGroups: [
@@ -18,34 +18,29 @@ function createDefaultAppSidebarData(): { navGroups: NavGroupType[] } {
         title: '常规',
         items: [
           {
-            title: '仪表盘',
-            url: '/',
+            title: '控制台',
+            url: '/dashboard',
             icon: LayoutDashboard,
           },
           {
-            title: '任务',
-            url: '/tasks',
-            icon: ListTodo,
+            title: '体检报告',
+            url: '/health/reports',
+            icon: Activity,
           },
           {
-            title: '应用',
-            url: '/apps',
-            icon: Package,
-          },
-          {
-            title: '聊天',
-            url: '/chats',
-            icon: MessagesSquare,
-          },
-          {
-            title: '用户',
-            url: '/users',
+            title: '人员档案',
+            url: '/health/persons',
             icon: Users,
           },
           {
-            title: '健康管理',
-            url: '/health/reports',
-            icon: Activity,
+            title: '题库与组卷',
+            url: '/question-bank',
+            icon: BookOpen,
+          },
+          {
+            title: '个人设置',
+            url: '/settings',
+            icon: Settings,
           },
         ],
       },
@@ -56,10 +51,8 @@ function createDefaultAppSidebarData(): { navGroups: NavGroupType[] } {
 export function AppSidebar(): ReactElement {
   const { collapsible, variant } = useLayout()
 
-  // 从API获取作用域为 'APP' 的侧边栏数据
   const { data: sidebarData, isLoading } = useSidebar(iconResolver, 'APP')
 
-  // 加载中时显示骨架屏
   if (isLoading) {
     return <SidebarSkeleton collapsible={collapsible} variant={variant} />
   }
@@ -88,7 +81,8 @@ export function AppSidebar(): ReactElement {
         ))}
       </SidebarContent>
       <SidebarFooter>
-        <NavUser user={sidebarData.user} />
+        <NavUser user={sidebarData?.user} />
+        <ShellBrand name='Start Basic' plan='工作台' />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

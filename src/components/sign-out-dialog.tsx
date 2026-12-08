@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { useNavigate, useLocation, useRouter } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { authClient } from '~/modules/auth/shared/lib/auth-client'
 import { authQueryKeys, userQueryKeys } from '~/shared/lib/query-keys'
@@ -14,38 +16,48 @@ export function SignOutDialog({ open, onOpenChange }: SignOutDialogProps): React
   const location = useLocation()
   const router = useRouter()
   const queryClient = useQueryClient()
+  const [isLoading, setIsLoading] = useState(false)
 
   const handleSignOut = async (): Promise<void> => {
-    await authClient.signOut()
-    queryClient.setQueryData(userQueryKeys.current, null)
-    queryClient.setQueryData(authQueryKeys.session, null)
-    queryClient.invalidateQueries({ queryKey: userQueryKeys.current })
-    queryClient.invalidateQueries({ queryKey: authQueryKeys.session })
-    await router.invalidate()
-    // Preserve current location for redirect after sign-in
-    const currentPath = location.href
-    navigate({
-      to: '/sign-in',
-      search: { redirect: currentPath },
-      replace: true,
-    })
+    setIsLoading(true)
+    try {
+      await authClient.signOut()
+      try {
+        localStorage.removeItem('admin-tabs')
+      } catch {
+        // ignore storage errors
+      }
+      queryClient.setQueryData(userQueryKeys.current, null)
+      queryClient.setQueryData(authQueryKeys.session, null)
+      queryClient.invalidateQueries({ queryKey: userQueryKeys.current })
+      queryClient.invalidateQueries({ queryKey: authQueryKeys.session })
+      await router.invalidate()
+      onOpenChange(false)
+      const currentPath = location.href
+      void navigate({
+        to: '/sign-in',
+        search: { redirect: currentPath },
+        replace: true,
+      })
+    } catch {
+      toast.error('退出登录失败，请重试')
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   return (
     <ConfirmDialog
       open={open}
       onOpenChange={onOpenChange}
-      title='退出'
+      title='退出登录'
       desc='确定要退出登录吗？您需要重新登录才能访问您的账户。'
       confirmText='退出'
       cancelBtnText='取消'
       destructive
-      handleConfirm={handleSignOut}
+      isLoading={isLoading}
+      handleConfirm={() => void handleSignOut()}
       className='sm:max-w-sm'
     />
   )
 }
-
-
-
-

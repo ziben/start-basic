@@ -7,7 +7,6 @@ import type {
   HealthMetricTrendPoint,
   HealthMetricTrendReferenceBand,
   HealthMetricTrendResult,
-  HealthReportWithMetrics,
 } from './health-report.types'
 
 export async function compareHealthReportsForUser(userId: string, input: CompareHealthReportsInput) {
@@ -122,10 +121,29 @@ export async function getHealthMetricTrendForUser(
   const reports = await prisma.healthReport.findMany({
     where: { userId, personId: input.personId, deletedAt: null },
     orderBy: [{ examDate: 'asc' }, { createdAt: 'asc' }],
-    include: {
+    select: {
+      id: true,
+      title: true,
+      examDate: true,
+      createdAt: true,
       metrics: {
         orderBy: { orderIndex: 'asc' },
-        include: { metric: true },
+        select: {
+          id: true,
+          rawName: true,
+          valueText: true,
+          numericValue: true,
+          unit: true,
+          referenceRange: true,
+          flag: true,
+          metric: {
+            select: {
+              code: true,
+              name: true,
+              category: true,
+            },
+          },
+        },
       },
     },
   })
@@ -174,7 +192,7 @@ export async function getHealthMetricTrendForUser(
     reportTitle: string
     examDate: Date | null
     dateLabel: string
-    metric: HealthReportWithMetrics['metrics'][number]
+    metric: (typeof reports)[number]['metrics'][number]
   }> = []
 
   if (selectedMetricCode) {

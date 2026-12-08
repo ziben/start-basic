@@ -1,7 +1,5 @@
-import { createContext, useContext, useEffect, useState, useMemo, lazy, Suspense } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState, useMemo, lazy, Suspense } from 'react'
 
-// Define the lazy loaded component outside the render cycle
-// Assuming default export or named export converted to default
 const CommandMenu = lazy(() => import('@/components/command-menu').then((m) => ({ default: m.CommandMenu })))
 
 type SearchContextType = {
@@ -16,27 +14,38 @@ type SearchProviderProps = Readonly<{
 }>
 
 export function SearchProvider({ children }: SearchProviderProps) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpenState] = useState(false)
+  const [hasOpened, setHasOpened] = useState(false)
+
+  const setOpen: React.Dispatch<React.SetStateAction<boolean>> = useCallback((value) => {
+    setOpenState((prev) => {
+      const next = typeof value === 'function' ? value(prev) : value
+      if (next) setHasOpened(true)
+      return next
+    })
+  }, [])
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.key === 'k' && (e.metaKey || e.ctrlKey)) {
+      if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey)) {
         e.preventDefault()
-        setOpen((open) => !open)
+        setOpen((prev) => !prev)
       }
     }
     document.addEventListener('keydown', down)
     return () => document.removeEventListener('keydown', down)
-  }, [])
+  }, [setOpen])
 
   const contextValue = useMemo(() => ({ open, setOpen }), [open, setOpen])
 
   return (
     <SearchContext.Provider value={contextValue}>
       {children}
-      <Suspense fallback={null}>
-        <CommandMenu />
-      </Suspense>
+      {hasOpened && (
+        <Suspense fallback={null}>
+          <CommandMenu />
+        </Suspense>
+      )}
     </SearchContext.Provider>
   )
 }

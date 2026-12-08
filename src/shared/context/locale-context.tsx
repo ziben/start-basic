@@ -9,17 +9,15 @@ interface LocaleContextType {
 
 const LocaleContext = createContext<LocaleContextType | null>(null)
 
-// 检测是否在浏览器环境中
 const isBrowser = typeof window !== 'undefined'
 
-// 安全地从localStorage获取语言设置
 const getSavedLocale = (): LocaleType => {
   if (!isBrowser) {
     return DEFAULT_LOCALE
   }
 
   try {
-    const savedLocale = localStorage.getItem('locale')
+    const savedLocale = localStorage.getItem('locale') ?? localStorage.getItem('i18nextLng')
     return savedLocale === LOCALES.en || savedLocale === LOCALES.zh ? savedLocale : DEFAULT_LOCALE
   } catch {
     return DEFAULT_LOCALE
@@ -27,33 +25,39 @@ const getSavedLocale = (): LocaleType => {
 }
 
 export const LocaleProvider = ({ children }: { children: ReactNode }) => {
-  // 从本地存储中获取语言设置，如果没有则使用默认语言
-  const [locale, _setLocale] = useState<LocaleType>(getSavedLocale)
+  // Always start with DEFAULT_LOCALE so SSR and initial hydration match
+  const [locale, _setLocale] = useState<LocaleType>(DEFAULT_LOCALE)
 
-  const setLocale = useCallback((locale: LocaleType) => {
+  const setLocale = useCallback((nextLocale: LocaleType) => {
     if (isBrowser) {
       try {
-        localStorage.setItem('locale', locale)
+        localStorage.setItem('locale', nextLocale)
       } catch {
         console.error('Failed to save locale to localStorage')
       }
     }
-    _setLocale(locale)
+    _setLocale(nextLocale)
 
-    // 同步到 i18next
     try {
-      i18n.changeLanguage(locale)
+      void i18n.changeLanguage(nextLocale)
     } catch {
       // ignore if i18n not initialized
     }
   }, [])
 
-  // 初始化时设置 HTML lang 属性
-  // i18next 初始化和 languageChanged 事件会设置 HTML lang；保留空的 effect to keep SSR-safety
   useEffect(() => {
     if (!isBrowser) return
-    // no-op: i18n handles html lang
-  }, [locale])
+    const saved = getSavedLocale()
+    if (saved === DEFAULT_LOCALE) return
+
+    const frame = requestAnimationFrame(() => {
+      _setLocale(saved)
+      if (i18n.language !== saved) {
+        void i18n.changeLanguage(saved)
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [])
 
   const value = useMemo(() => ({ locale, setLocale }), [locale, setLocale])
 
@@ -71,4 +75,3 @@ export const useLocale = () => {
   }
   return context
 }
-

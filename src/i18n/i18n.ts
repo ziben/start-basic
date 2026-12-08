@@ -8,17 +8,18 @@ const resources = {
   zh: { translation: messages.zh },
 }
 
+const isBrowser = typeof window !== 'undefined'
+
 // Try to load remote locale resources (from backend DB) and merge into i18n at runtime
 async function loadRemoteLocale(lng: string) {
+  if (!isBrowser) return false
   try {
     const resp = await fetch(`/api/i18n/${encodeURIComponent(lng)}`)
     if (!resp.ok) throw new Error('failed to fetch')
     const data = await resp.json()
-    // merge into i18n resources
     i18n.addResourceBundle(lng, 'translation', data, true, true)
     return true
   } catch {
-    // fallback to bundled resources
     return false
   }
 }
@@ -33,33 +34,36 @@ const setHtmlLang = (lang: string) => {
   }
 }
 
-// Initialize i18next for React, with browser language detector.
-i18n
-  .use(LanguageDetector)
-  .use(initReactI18next)
-  .init({
-    resources,
-    fallbackLng: DEFAULT_LOCALE,
-    interpolation: { escapeValue: false },
-    react: { useSuspense: false },
-    detection: {
-      // order and from where user language should be detected
-      order: ['localStorage', 'navigator', 'htmlTag', 'path', 'subdomain'],
-      caches: ['localStorage'],
-    },
-  })
+const i18nBuilder = i18n
+if (isBrowser) {
+  i18nBuilder.use(LanguageDetector)
+}
 
-// ensure html lang is set to initial language
-setHtmlLang(i18n.language || DEFAULT_LOCALE)
-
-// When initialized, try to load remote bundle for initial language (best-effort).
-loadRemoteLocale(i18n.language || DEFAULT_LOCALE).catch(() => {})
-
-// when language changes, update html lang and try to load remote bundle for the new language
-i18n.on('languageChanged', (lng) => {
-  setHtmlLang(lng)
-  loadRemoteLocale(lng).catch(() => {})
+i18nBuilder.use(initReactI18next).init({
+  resources,
+  lng: isBrowser ? undefined : DEFAULT_LOCALE,
+  fallbackLng: DEFAULT_LOCALE,
+  interpolation: { escapeValue: false },
+  react: { useSuspense: false },
+  detection: {
+    order: ['localStorage', 'navigator', 'htmlTag', 'path', 'subdomain'],
+    lookupLocalStorage: 'locale',
+    caches: ['localStorage'],
+  },
 })
+
+if (isBrowser) {
+  setHtmlLang(i18n.language || DEFAULT_LOCALE)
+  // Defer remote translation overrides so initial hydration stays unblocked
+  window.setTimeout(() => {
+    void loadRemoteLocale(i18n.language || DEFAULT_LOCALE)
+  }, 0)
+
+  i18n.on('languageChanged', (lng) => {
+    setHtmlLang(lng)
+    void loadRemoteLocale(lng)
+  })
+}
 
 export default i18n
 export { setHtmlLang }

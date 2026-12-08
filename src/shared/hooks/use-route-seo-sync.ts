@@ -7,10 +7,8 @@ import { deriveRouteSeoConfig } from '@/shared/utils/route-seo'
 
 export function useRouteSeoSync(): void {
   const { t: rawT } = useI18nextTranslation()
-  const state = useRouterState()
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
   const seoConfig = useSeoConfig()
-
-  const pathname = state.location.pathname
 
   React.useEffect(() => {
     if (typeof document === 'undefined') return

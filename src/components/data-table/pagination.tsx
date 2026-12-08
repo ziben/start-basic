@@ -12,7 +12,7 @@ type DataTablePaginationProps<TData extends RowData> = {
 
 function DataTablePaginationInner<TData extends RowData>({ table, className }: DataTablePaginationProps<TData>) {
   const currentPage = table.state.pagination.pageIndex + 1
-  const totalPages = table.getPageCount()
+  const totalPages = Math.max(1, table.getPageCount())
   const pageNumbers = getPageNumbers(currentPage, totalPages)
 
   return (
@@ -25,7 +25,7 @@ function DataTablePaginationInner<TData extends RowData>({ table, className }: D
       style={{ overflowClipMargin: 1 }}
     >
       <div className='flex w-full items-center justify-between'>
-        <div className='flex w-[100px] items-center justify-center text-sm font-medium @2xl/content:hidden'>
+        <div className='flex items-center justify-center text-sm font-medium text-muted-foreground @2xl/content:hidden'>
           第 {currentPage} 页，共 {totalPages} 页
         </div>
         <div className='flex items-center gap-2 @max-2xl/content:flex-row-reverse'>
@@ -35,26 +35,26 @@ function DataTablePaginationInner<TData extends RowData>({ table, className }: D
               table.setPageSize(Number(value))
             }}
           >
-            <SelectTrigger className='h-8 w-[70px]'>
+            <SelectTrigger className='h-8 w-[72px]' aria-label='每页行数'>
               <SelectValue placeholder={table.state.pagination.pageSize} />
             </SelectTrigger>
             <SelectContent side='top'>
-              {[1, 10, 20, 30, 40, 50].map((pageSize) => (
+              {[10, 20, 30, 50].map((pageSize) => (
                 <SelectItem key={pageSize} value={`${pageSize}`}>
                   {pageSize}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-          <p className='hidden text-sm font-medium sm:block'>每页行数</p>
+          <p className='hidden text-sm font-medium text-muted-foreground sm:block'>每页行数</p>
         </div>
       </div>
 
       <div className='flex items-center sm:space-x-6 lg:space-x-8'>
-        <div className='flex w-[120px] items-center justify-center text-sm font-medium @max-3xl/content:hidden'>
+        <div className='flex w-[124px] items-center justify-center text-sm font-medium text-muted-foreground @max-3xl/content:hidden'>
           第 {currentPage} 页，共 {totalPages} 页
         </div>
-        <div className='flex items-center space-x-2'>
+        <div className='flex items-center space-x-1.5'>
           <Button
             variant='outline'
             className='size-8 p-0 @max-md/content:hidden'
@@ -74,7 +74,6 @@ function DataTablePaginationInner<TData extends RowData>({ table, className }: D
             <ChevronLeft className='h-4 w-4' />
           </Button>
 
-          {/* Page number buttons */}
           {pageNumbers.map((pageNumber, index) => (
             <div key={`${pageNumber}-${index}`} className='flex items-center'>
               {pageNumber === '...' ? (
@@ -83,6 +82,7 @@ function DataTablePaginationInner<TData extends RowData>({ table, className }: D
                 <Button
                   variant={currentPage === pageNumber ? 'default' : 'outline'}
                   className='h-8 min-w-8 px-2'
+                  aria-current={currentPage === pageNumber ? 'page' : undefined}
                   onClick={() => table.setPageIndex((pageNumber as number) - 1)}
                 >
                   <span className='sr-only'>前往第 {pageNumber} 页</span>

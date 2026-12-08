@@ -12,16 +12,15 @@ export default function SignUp() {
     <AuthLayout>
       <Card className='gap-4'>
         <CardHeader>
-          <CardTitle className='text-lg tracking-tight'>Create an account</CardTitle>
+          <CardTitle className='text-lg tracking-tight'>注册账户</CardTitle>
           <CardDescription>
-            Enter your email and password to create an account. <br />
-            Already have an account?{' '}
+            请输入您的邮箱和密码以创建新账户。已有账号？{' '}
             <Link
               to='/sign-in'
               search={{ redirect: safeRedirect }}
               className='underline underline-offset-4 hover:text-primary'
             >
-              Sign In
+              立即登录
             </Link>
           </CardDescription>
         </CardHeader>
@@ -29,16 +28,16 @@ export default function SignUp() {
           <SignUpForm redirectTo={safeRedirect} />
         </CardContent>
         <CardFooter>
-          <p className='px-8 text-center text-sm text-muted-foreground'>
-            By creating an account, you agree to our{' '}
-            <a href='/terms' className='underline underline-offset-4 hover:text-primary'>
-              Terms of Service
-            </a>{' '}
-            and{' '}
-            <a href='/privacy' className='underline underline-offset-4 hover:text-primary'>
-              Privacy Policy
-            </a>
-            .
+          <p className='px-4 text-center text-sm text-muted-foreground'>
+            创建账户即表示您同意我们的{' '}
+            <Link to='/terms' className='underline underline-offset-4 hover:text-primary'>
+              服务条款
+            </Link>{' '}
+            和{' '}
+            <Link to='/privacy' className='underline underline-offset-4 hover:text-primary'>
+              隐私政策
+            </Link>
+            。
           </p>
         </CardFooter>
       </Card>

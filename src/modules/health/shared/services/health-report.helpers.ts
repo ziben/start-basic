@@ -184,7 +184,15 @@ export async function createMetricRows(
   if (metrics.length === 0) return
 
   const existingCatalogs = await loadExistingCatalogs(tx)
-  const catalogByCode = new Map<string, HealthMetricCatalogEntity>()
+  const catalogByCode = new Map<string, HealthMetricCatalogEntity>(
+    existingCatalogs.map((entry) => [
+      entry.code,
+      {
+        ...entry,
+        aliases: Array.isArray(entry.aliases) ? entry.aliases : [],
+      } as unknown as HealthMetricCatalogEntity,
+    ])
+  )
   const rows: Array<Prisma.HealthMetricResultCreateManyInput> = []
 
   for (const metric of metrics) {

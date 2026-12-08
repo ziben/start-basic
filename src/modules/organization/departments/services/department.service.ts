@@ -179,41 +179,78 @@ export const DepartmentService = {
                         throw new Error('不能将部门自身设为父部门')
                     }
 
-                    const visited = new Set<string>([id])
-                    let cursorId: string | null = data.parentId
-                    let targetParentLevel: number | null = null
-
-                    while (cursorId) {
-                        if (visited.has(cursorId)) {
-                            throw new Error('不能将子部门设为父部门（检测到循环引用）')
-                        }
-                        visited.add(cursorId)
-
-                        const ancestor: {
-                            id: string
-                            organizationId: string
-                            parentId: string | null
-                            level: number
-                        } | null = await prisma.department.findUnique({
-                            where: { id: cursorId },
+                    if (typeof prisma.department.findMany === 'function') {
+                        const orgDepartments = await prisma.department.findMany({
+                            where: { organizationId: current.organizationId },
                             select: { id: true, organizationId: true, parentId: true, level: true },
                         })
+                        const byId = new Map(orgDepartments.map((d) => [d.id, d]))
+                        const visited = new Set<string>([id])
+                        let cursorId: string | null = data.parentId
+                        let targetParentLevel: number | null = null
 
-                        if (!ancestor) {
-                            throw new Error('父部门不存在')
-                        }
-                        if (ancestor.organizationId !== current.organizationId) {
-                            throw new Error('父部门必须属于同一组织')
+                        while (cursorId) {
+                            if (visited.has(cursorId)) {
+                                throw new Error('不能将子部门设为父部门（检测到循环引用）')
+                            }
+                            visited.add(cursorId)
+
+                            const ancestor = byId.get(cursorId)
+                            if (!ancestor) {
+                                const external = await prisma.department.findUnique({
+                                    where: { id: cursorId },
+                                    select: { id: true, organizationId: true },
+                                })
+                                if (!external) {
+                                    throw new Error('父部门不存在')
+                                }
+                                throw new Error('父部门必须属于同一组织')
+                            }
+
+                            if (targetParentLevel === null) {
+                                targetParentLevel = ancestor.level
+                            }
+                            cursorId = ancestor.parentId
                         }
 
-                        if (targetParentLevel === null) {
-                            targetParentLevel = ancestor.level
+                        level = (targetParentLevel ?? 0) + 1
+                    } else {
+                        const visited = new Set<string>([id])
+                        let cursorId: string | null = data.parentId
+                        let targetParentLevel: number | null = null
+
+                        while (cursorId) {
+                            if (visited.has(cursorId)) {
+                                throw new Error('不能将子部门设为父部门（检测到循环引用）')
+                            }
+                            visited.add(cursorId)
+
+                            const ancestor: {
+                                id: string
+                                organizationId: string
+                                parentId: string | null
+                                level: number
+                            } | null = await prisma.department.findUnique({
+                                where: { id: cursorId },
+                                select: { id: true, organizationId: true, parentId: true, level: true },
+                            })
+
+                            if (!ancestor) {
+                                throw new Error('父部门不存在')
+                            }
+                            if (ancestor.organizationId !== current.organizationId) {
+                                throw new Error('父部门必须属于同一组织')
+                            }
+
+                            if (targetParentLevel === null) {
+                                targetParentLevel = ancestor.level
+                            }
+
+                            cursorId = ancestor.parentId
                         }
 
-                        cursorId = ancestor.parentId
+                        level = (targetParentLevel ?? 0) + 1
                     }
-
-                    level = (targetParentLevel ?? 0) + 1
                 }
             }
 
@@ -291,17 +328,26 @@ export const DepartmentService = {
                 status?: string
             }
 
-            // 构建树形结构
-            const buildTree = (parentId: string | null = null): DepartmentTreeNode[] => {
-                return departments
-                    .filter(dept => dept.parentId === parentId)
-                    .map(dept => ({
-                        ...dept,
-                        children: buildTree(dept.id)
-                    }) as DepartmentTreeNode)
+            const nodeMap = new Map<string, DepartmentTreeNode>()
+            const roots: DepartmentTreeNode[] = []
+
+            for (const dept of departments) {
+                nodeMap.set(dept.id, {
+                    ...dept,
+                    children: [],
+                } as DepartmentTreeNode)
             }
 
-            return buildTree(null)
+            for (const dept of departments) {
+                const node = nodeMap.get(dept.id)!
+                if (dept.parentId && nodeMap.has(dept.parentId)) {
+                    nodeMap.get(dept.parentId)!.children.push(node)
+                } else if (dept.parentId === null) {
+                    roots.push(node)
+                }
+            }
+
+            return roots
         } catch (error) {
             console.error('获取部门树失败:', error)
             throw new Error('获取部门树失败')

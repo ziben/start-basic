@@ -18,9 +18,9 @@ import { PasswordInput } from '@/components/password-input'
 
 const formSchema = z.object({
   email: z.email({
-    error: (iss) => (iss.input === '' ? '请输入您的邮箱' : undefined),
+    error: (iss) => (iss.input === '' ? '请输入您的邮箱' : '请输入有效的邮箱地址'),
   }),
-  password: z.string().min(1, 'Please enter your password').min(7, 'Password must be at least 7 characters long'),
+  password: z.string().min(1, '请输入密码').min(7, '密码长度至少为 7 个字符'),
   rememberMe: z.boolean().optional(),
 })
 
@@ -46,32 +46,38 @@ export function UserAuthForm({ className, redirectTo, ...props }: UserAuthFormPr
 
   async function onSubmit(data: z.infer<typeof formSchema>) {
     setIsLoading(true)
-    await authClient.signIn.email(
-      {
-        email: data.email,
-        password: data.password,
-        rememberMe: data.rememberMe,
-        callbackURL: safeRedirect,
-      },
-      {
-        onSuccess: async () => {
-          await queryClient.invalidateQueries({ queryKey: userQueryKeys.current })
-          if (safeRedirect === '/dashboard') {
-            navigate({ to: '/dashboard' })
-            return
-          }
+    try {
+      await authClient.signIn.email(
+        {
+          email: data.email,
+          password: data.password,
+          rememberMe: data.rememberMe,
+          callbackURL: safeRedirect,
+        },
+        {
+          onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: userQueryKeys.current })
+            if (safeRedirect === '/dashboard') {
+              void navigate({ to: '/dashboard' })
+              return
+            }
 
-          window.location.assign(safeRedirect)
-        },
-        onError: (ctx) => {
-          setIsLoading(false)
-          if (ctx.error.status === 403) {
-            toast.error('Please verify your email address')
-          }
-          toast.error(ctx.error.message)
-        },
-      }
-    )
+            window.location.assign(safeRedirect)
+          },
+          onError: (ctx) => {
+            if (ctx.error.status === 403) {
+              toast.error(ctx.error.message || '请先完成邮箱验证后再登录')
+              return
+            }
+            toast.error(ctx.error.message || '登录失败，请检查邮箱或密码')
+          },
+        }
+      )
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '网络异常，请稍后重试')
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   return (
@@ -84,7 +90,7 @@ export function UserAuthForm({ className, redirectTo, ...props }: UserAuthFormPr
             <FormItem>
               <FormLabel>邮箱</FormLabel>
               <FormControl>
-                <Input placeholder='name@example.com' {...field} />
+                <Input type='email' autoComplete='email' placeholder='name@example.com' {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -97,7 +103,7 @@ export function UserAuthForm({ className, redirectTo, ...props }: UserAuthFormPr
             <FormItem className='relative'>
               <FormLabel>密码</FormLabel>
               <FormControl>
-                <PasswordInput placeholder='********' {...field} />
+                <PasswordInput autoComplete='current-password' placeholder='********' {...field} />
               </FormControl>
               <FormMessage />
               <Link
@@ -123,7 +129,7 @@ export function UserAuthForm({ className, redirectTo, ...props }: UserAuthFormPr
         />
         <Button className='mt-2' disabled={isLoading}>
           {isLoading ? <Loader2 className='animate-spin' /> : <LogIn />}
-          登录
+          {isLoading ? '登录中...' : '登录'}
         </Button>
       </form>
     </Form>

@@ -6,8 +6,8 @@ import { ThemeSwitch } from '@/components/theme-switch'
 export function AppHeader() {
   return (
     <Header fixed>
-      <Search />
-      <div className='ms-auto flex items-center space-x-4'>
+      <Search placeholder='搜索页面或功能' />
+      <div className='ms-auto flex items-center gap-2'>
         <ThemeSwitch />
         <ConfigDrawer />
       </div>

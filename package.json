@@ -9,6 +9,7 @@
     "dev:debug": "node --inspect=9229 ./node_modules/vite/bin/vite.js dev --port 3000 --host",
     "dev:setup": "pnpm run db:deploy && pnpm run db:seed",
     "build": "node scripts/run-build.mjs",
+    "build:vercel": "node scripts/vercel-build.mjs",
     "deploy:preflight": "pnpm exec tsx scripts/deploy-preflight.ts",
     "preview": "vite preview --host",
     "start": "bun run server.ts",
@@ -137,6 +138,9 @@
     "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@12.11.2",
+  "engines": {
+    "node": "24.x"
+  },
   "overrides": {
     "@hono/node-server": "1.19.13",
     "cross-spawn": "7.1.2",

@@ -29,7 +29,7 @@ type DataTableToolbarProps<TData extends RowData> = {
 
 export function DataTableToolbar<TData extends RowData>({
   table,
-  searchPlaceholder = 'Filter...',
+  searchPlaceholder = '搜索...',
   searchKey,
   onReload,
   isReloading = false,
@@ -39,24 +39,24 @@ export function DataTableToolbar<TData extends RowData>({
   const isFiltered = table.state.columnFilters.length > 0 || table.state.globalFilter
 
   return (
-    <div className='flex items-center justify-between'>
-      <div className='flex flex-1 flex-col-reverse items-start gap-y-2 sm:flex-row sm:items-center sm:space-x-2'>
+    <div className='flex flex-wrap items-center justify-between gap-2.5'>
+      <div className='flex min-w-0 flex-1 flex-col-reverse items-stretch gap-2 sm:flex-row sm:items-center sm:space-x-2'>
         {searchKey ? (
           <Input
             placeholder={searchPlaceholder}
             value={(table.getColumn(searchKey)?.getFilterValue() as string) ?? ''}
             onChange={(event) => table.getColumn(searchKey)?.setFilterValue(event.target.value)}
-            className='h-8 w-[150px] lg:w-[250px]'
+            className='h-8 w-full sm:w-[180px] lg:w-[250px]'
           />
         ) : (
           <Input
             placeholder={searchPlaceholder}
             value={table.state.globalFilter ?? ''}
             onChange={(event) => table.setGlobalFilter(event.target.value)}
-            className='h-8 w-[150px] lg:w-[250px]'
+            className='h-8 w-full sm:w-[180px] lg:w-[250px]'
           />
         )}
-        <div className='flex gap-x-2'>
+        <div className='flex flex-wrap gap-2'>
           {filters.map((filter) => {
             const column = table.getColumn(filter.columnId)
             if (!column) return null
@@ -73,6 +73,7 @@ export function DataTableToolbar<TData extends RowData>({
         {isFiltered && (
           <Button
             variant='ghost'
+            size='sm'
             onClick={() => {
               table.resetColumnFilters()
               table.setGlobalFilter('')
@@ -80,19 +81,18 @@ export function DataTableToolbar<TData extends RowData>({
             className='h-8 px-2 lg:px-3'
           >
             重置
-            <X className='ms-2 h-4 w-4' />
+            <X className='ms-1.5 h-3.5 w-3.5' />
           </Button>
         )}
       </div>
-      <div className='flex items-center gap-2'>
+      <div className='flex shrink-0 items-center gap-2 self-end sm:self-auto'>
         {onReload ? (
           <Button
             variant='outline'
-            size='icon'
-            className='size-8'
+            size='icon-sm'
             onClick={onReload}
             disabled={isReloading}
-            aria-label='Reload'
+            aria-label='刷新'
             title='刷新'
           >
             <RefreshCw className={isReloading ? 'animate-spin' : undefined} />

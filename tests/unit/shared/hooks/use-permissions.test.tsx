@@ -147,7 +147,7 @@ describe('use-permissions hooks', () => {
       expect(result.current.isFetching).toBe(false)
     })
 
-    expect(checkPermissionMock).not.toHaveBeenCalled()
+    expect(getUserPermissionsMock).not.toHaveBeenCalled()
   })
 
   it('useIsAdmin reflects admin roles and unauthenticated state', async () => {
@@ -180,7 +180,7 @@ describe('use-permissions hooks', () => {
   })
 
   it('usePermission exposes error when server fn fails', async () => {
-    checkPermissionMock.mockRejectedValueOnce(new Error('boom'))
+    getUserPermissionsMock.mockRejectedValueOnce(new Error('boom'))
     const client = createClient()
     const { result } = renderHook(() => usePermission('user:read'), { wrapper: createWrapper(client) })
 

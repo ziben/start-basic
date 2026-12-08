@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 import { cn } from '@/shared/lib/utils'
 import { type Virtualizer } from '@tanstack/react-virtual'
 import type { RowData } from '~/shared/lib/tanstack-table'
@@ -9,26 +9,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 export interface DataTableProps<TData extends RowData> {
   table: TanstackTable<TData>
   columnsLength: number
-  /**
-   * If true, shows a Skeleton rows based on pageSize or skeletonCount
-   */
   isLoading?: boolean
-  /**
-   * Determine the number of skeletons to show. Defaults to table.state.pagination.pageSize
-   */
   skeletonCount?: number
-  /**
-   * Optional custom empty state message
-   */
   emptyState?: React.ReactNode
   errorState?: React.ReactNode
-  /**
-   * Required for row virtualization
-   */
   rowVirtualizer?: Virtualizer<HTMLDivElement, Element>
-  /**
-   * Optional ref for the scrollable container, used for virtualization
-   */
   containerRef?: React.RefObject<HTMLDivElement | null>
   containerClassName?: string
   tableClassName?: string
@@ -43,7 +28,7 @@ function DataTableRow<TData extends RowData>({ row }: { row: TanstackRow<TData> 
           <TableCell
             key={cell.id}
             className={cn(
-              'bg-background transition-colors group-hover/row:bg-muted/50 group-data-[state=selected]/row:bg-muted/50',
+              'transition-colors group-hover/row:bg-muted/50 group-data-[state=selected]/row:bg-accent/50',
               cell.column.columnDef.meta?.className,
               cell.column.columnDef.meta?.tdClassName
             )}
@@ -76,7 +61,9 @@ export function DataTable<TData extends RowData>({
   tableClassName,
 }: DataTableProps<TData>) {
   const rows = table.getRowModel().rows
-  const pageSize = skeletonCount ?? table.state.pagination.pageSize
+  const rawPageSize = skeletonCount ?? table.state.pagination.pageSize
+  const skeletonRows = Math.min(Math.max(1, rawPageSize), 10)
+  const visibleColumnCount = Math.max(1, table.getVisibleLeafColumns().length || columnsLength)
 
   const virtualRows = rowVirtualizer?.getVirtualItems()
   const paddingTop = virtualRows && virtualRows.length > 0 ? virtualRows[0]!.start : 0
@@ -85,24 +72,24 @@ export function DataTable<TData extends RowData>({
       ? rowVirtualizer.getTotalSize() - virtualRows[virtualRows.length - 1]!.end
       : 0
 
+  const flatHeaders = table.getFlatHeaders()
+  const columnSizeSignature = flatHeaders.map((h) => `${h.column.id}:${h.getSize()}`).join('|')
+  const columnCssVars = useMemo(
+    () =>
+      Object.fromEntries(
+        flatHeaders.map((header) => [`--col-${header.column.id}-size`, `${header.column.getSize()}px`])
+      ) as React.CSSProperties,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [columnSizeSignature]
+  )
+
   return (
-    <div className={cn('relative flex min-h-0 flex-col rounded-md border', containerClassName)}>
+    <div className={cn('relative flex min-h-0 flex-col rounded-[10px] border', containerClassName)}>
       <div ref={containerRef} className={cn('min-h-0 flex-1 overflow-auto', rowVirtualizer ? 'w-full' : '')}>
-        <Table
-          className={tableClassName}
-          style={
-            {
-              ...Object.fromEntries(
-                table
-                  .getFlatHeaders()
-                  .map((header) => [`--col-${header.column.id}-size`, `${header.column.getSize()}px`])
-              ),
-            } as React.CSSProperties
-          }
-        >
-          <TableHeader>
+        <Table containerClassName='overflow-visible rounded-none border-0' className={tableClassName} style={columnCssVars}>
+          <TableHeader className='sticky top-0 z-10 bg-muted/90 backdrop-blur-xs'>
             {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id}>
+              <TableRow key={headerGroup.id} className='hover:bg-transparent'>
                 {headerGroup.headers.map((header) => {
                   const isAutoWidth = header.column.id === 'actions'
                   return (
@@ -110,7 +97,7 @@ export function DataTable<TData extends RowData>({
                       key={header.id}
                       colSpan={header.colSpan}
                       className={cn(
-                        'relative bg-background select-none',
+                        'relative select-none',
                         header.column.columnDef.meta?.className,
                         header.column.columnDef.meta?.thClassName
                       )}
@@ -130,7 +117,7 @@ export function DataTable<TData extends RowData>({
                           onMouseDown={header.getResizeHandler()}
                           onTouchStart={header.getResizeHandler()}
                           className={cn(
-                            'absolute top-0 right-0 h-full w-1 cursor-col-resize touch-none border-0 bg-border p-0 opacity-0 transition-opacity select-none hover:opacity-100',
+                            'absolute top-0 right-0 h-full w-1 cursor-col-resize touch-none border-0 bg-border p-0 opacity-0 transition-opacity select-none hover:opacity-100 focus-visible:opacity-100',
                             header.column.getIsResizing() && 'bg-primary opacity-100'
                           )}
                         />
@@ -144,14 +131,14 @@ export function DataTable<TData extends RowData>({
           <TableBody>
             {errorState ? (
               <TableRow>
-                <TableCell colSpan={columnsLength} className='h-24 text-center text-destructive'>
+                <TableCell colSpan={visibleColumnCount} className='h-24 text-center text-destructive'>
                   {errorState}
                 </TableCell>
               </TableRow>
             ) : isLoading ? (
-              Array.from({ length: pageSize }).map((_, i) => (
+              Array.from({ length: skeletonRows }).map((_, i) => (
                 <TableRow key={`skeleton-${i}`}>
-                  {Array.from({ length: columnsLength }).map((_, j) => (
+                  {Array.from({ length: visibleColumnCount }).map((_, j) => (
                     <TableCell key={j}>
                       <Skeleton className='h-4 w-full' />
                     </TableCell>
@@ -162,7 +149,7 @@ export function DataTable<TData extends RowData>({
               <>
                 {paddingTop > 0 ? (
                   <TableRow aria-hidden='true' className='border-0 hover:bg-transparent'>
-                    <TableCell colSpan={columnsLength} className='p-0' style={{ height: `${paddingTop}px` }} />
+                    <TableCell colSpan={visibleColumnCount} className='p-0' style={{ height: `${paddingTop}px` }} />
                   </TableRow>
                 ) : null}
 
@@ -172,13 +159,13 @@ export function DataTable<TData extends RowData>({
 
                 {paddingBottom > 0 ? (
                   <TableRow aria-hidden='true' className='border-0 hover:bg-transparent'>
-                    <TableCell colSpan={columnsLength} className='p-0' style={{ height: `${paddingBottom}px` }} />
+                    <TableCell colSpan={visibleColumnCount} className='p-0' style={{ height: `${paddingBottom}px` }} />
                   </TableRow>
                 ) : null}
               </>
             ) : (
               <TableRow>
-                <TableCell colSpan={columnsLength} className='h-24 text-center text-muted-foreground'>
+                <TableCell colSpan={visibleColumnCount} className='h-24 text-center text-muted-foreground'>
                   {emptyState ?? '暂无数据'}
                 </TableCell>
               </TableRow>

@@ -5,7 +5,7 @@ const enableClientTimingLog = import.meta.env.DEV || import.meta.env.VITE_ENABLE
 
 const preLogMiddleware = createMiddleware({ type: 'function' })
   .client(async (ctx) => {
-    const clientTime = new Date()
+    const clientTime = enableClientTimingLog ? new Date() : undefined
 
     return ctx.next({
       context: { clientTime },
@@ -13,9 +13,9 @@ const preLogMiddleware = createMiddleware({ type: 'function' })
     })
   })
   .server(async (ctx) => {
-    const serverTime = new Date()
+    const serverTime = enableClientTimingLog ? new Date() : undefined
     const clientTime = ctx.context?.clientTime
-    const durationToServer = clientTime ? serverTime.getTime() - clientTime.getTime() : undefined
+    const durationToServer = clientTime && serverTime ? serverTime.getTime() - clientTime.getTime() : undefined
 
     return ctx.next({
       context: {
@@ -33,6 +33,7 @@ const preLogMiddleware = createMiddleware({ type: 'function' })
 export const logMiddleware = createMiddleware({ type: 'function' })
   .middleware([preLogMiddleware])
   .client(async (ctx) => {
+    if (!enableClientTimingLog) return ctx.next()
     const res = await ctx.next()
     const now = new Date()
     const { clientTime, serverTime, durationToServer } = res.context ?? {}
@@ -40,13 +41,11 @@ export const logMiddleware = createMiddleware({ type: 'function' })
     const durationTotal = clientTime ? now.getTime() - clientTime.getTime() : undefined
     const durationFromServer = serverTime ? now.getTime() - serverTime.getTime() : undefined
 
-    if (enableClientTimingLog) {
-      logger.debug('Client Req/Res:', {
-        durationTotal,
-        durationToServer,
-        durationFromServer,
-      })
-    }
+    logger.debug('Client Req/Res:', {
+      durationTotal,
+      durationToServer,
+      durationFromServer,
+    })
 
     return res
   })

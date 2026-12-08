@@ -12,6 +12,7 @@ import type {
   SerializableSidebarData,
 } from '~/components/layout/types'
 import { useTranslation } from '~/shared/hooks/use-translation'
+import { CACHE_TIME } from '~/shared/lib/query-client'
 import { sidebarQueryKeys } from '~/shared/lib/query-keys'
 import { getSidebarDataFn } from './api.fn'
 
@@ -21,21 +22,28 @@ type UseSidebarResult = {
   error: unknown
 }
 
+type UseSidebarOptions = {
+  enabled?: boolean
+}
+
 /**
  * 处理侧边栏数据的React Hook，包括数据获取、翻译和处理
  * @param iconResolver 可选的图标解析器，将字符串转换为组件
  * @returns 处理后的侧边栏数据和加载状态
  */
-export function useSidebar(iconResolver?: IconResolver, scope: 'APP' | 'ADMIN' = 'APP'): UseSidebarResult {
+export function useSidebar(
+  iconResolver?: IconResolver,
+  scope: 'APP' | 'ADMIN' = 'APP',
+  options?: UseSidebarOptions
+): UseSidebarResult {
   const { t } = useTranslation()
 
   // 从API获取侧边栏数据
   const { data, isLoading, error } = useQuery({
     queryKey: sidebarQueryKeys.list(scope),
     queryFn: ({ signal }) => getSidebarDataFn({ data: scope, signal }),
-    staleTime: 10 * 1000, // 10秒内视为新鲜数据
-    refetchOnWindowFocus: true,
-    refetchInterval: 30 * 1000, // 30秒轮询，保证别的管理员改了 DB 也能刷新
+    staleTime: CACHE_TIME.MEDIUM,
+    enabled: options?.enabled ?? true,
   })
 
   const processedData = useMemo(() => {

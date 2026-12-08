@@ -4,6 +4,7 @@
  */
 
 import prisma from '@/shared/lib/db'
+import { invalidateLocaleCache } from '~/i18n/locale-cache'
 
 // ============ 类型定义 ============
 
@@ -65,7 +66,9 @@ export const TranslationService = {
      */
     async create(input: CreateTranslationInput) {
         try {
-            return await prisma.translation.create({ data: input })
+            const created = await prisma.translation.create({ data: input })
+            invalidateLocaleCache(created.locale)
+            return created
         } catch (error) {
             console.error('创建翻译失败:', error)
             throw new Error('创建翻译失败')
@@ -77,10 +80,12 @@ export const TranslationService = {
      */
     async update(id: string, input: UpdateTranslationInput) {
         try {
-            return await prisma.translation.update({
+            const updated = await prisma.translation.update({
                 where: { id },
                 data: input,
             })
+            invalidateLocaleCache(updated.locale)
+            return updated
         } catch (error) {
             console.error('更新翻译失败:', error)
             throw new Error('更新翻译失败')
@@ -92,7 +97,8 @@ export const TranslationService = {
      */
     async delete(id: string) {
         try {
-            await prisma.translation.delete({ where: { id } })
+            const deleted = await prisma.translation.delete({ where: { id } })
+            invalidateLocaleCache(deleted.locale)
             return { success: true as const, id }
         } catch (error) {
             console.error('删除翻译失败:', error)
@@ -126,6 +132,7 @@ export const TranslationService = {
                     results.inserted++
                 }
             }
+            invalidateLocaleCache()
             return results
         } catch (error) {
             console.error('导入翻译失败:', error)

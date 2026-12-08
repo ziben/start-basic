@@ -12,19 +12,21 @@ export function handleServerError(error: unknown) {
     return
   }
 
-  console.log(error)
+  let errMsg = '操作失败，请稍后重试'
 
-  let errMsg = 'Something went wrong!'
-
-  if (err && typeof err.status === 'number' && err.status === 204) {
-    errMsg = 'Content not found.'
-  }
-
-  if (err && typeof err.response === 'object' && err.response) {
-    const resp = err.response as Record<string, unknown>
-    const data = resp.data as Record<string, unknown> | undefined
-    if (data && typeof data.title === 'string') {
-      errMsg = data.title
+  if (error instanceof Error && error.message.trim()) {
+    errMsg = error.message
+  } else if (err && typeof err === 'object') {
+    if (typeof err.message === 'string' && err.message.trim()) {
+      errMsg = err.message
+    } else if (typeof err.status === 'number' && err.status === 204) {
+      errMsg = '未找到相关内容'
+    } else if (typeof err.response === 'object' && err.response) {
+      const resp = err.response as Record<string, unknown>
+      const data = resp.data as Record<string, unknown> | undefined
+      if (data && typeof data.title === 'string') {
+        errMsg = data.title
+      }
     }
   }
 

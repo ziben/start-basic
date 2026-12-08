@@ -1,5 +1,5 @@
 import { toast } from 'sonner'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { handleServerError } from './handle-server-error'
 
 vi.mock('sonner', () => {
@@ -10,32 +10,39 @@ vi.mock('sonner', () => {
   }
 })
 
+beforeEach(() => {
+  vi.clearAllMocks()
+})
+
 describe('handleServerError', () => {
   it('does not throw', () => {
-    const spy = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     expect(() => handleServerError(new Error('boom'))).not.toThrow()
-    spy.mockRestore()
   })
 
-  it('shows default message for unknown error', () => {
-    const spy = vi.spyOn(console, 'log').mockImplementation(() => undefined)
-    handleServerError(new Error('boom'))
-    expect(toast.error).toHaveBeenCalledWith('Something went wrong!')
-    spy.mockRestore()
+  it('ignores AbortError without toasting', () => {
+    const abortErr = new Error('aborted')
+    abortErr.name = 'AbortError'
+    handleServerError(abortErr)
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('uses Error.message when available', () => {
+    handleServerError(new Error('保存失败'))
+    expect(toast.error).toHaveBeenCalledWith('保存失败')
+  })
+
+  it('uses SafeError message when provided', () => {
+    handleServerError({ code: 'FORBIDDEN', status: 403, message: '无权限执行此操作' })
+    expect(toast.error).toHaveBeenCalledWith('无权限执行此操作')
   })
 
   it('shows content not found when status is 204', () => {
-    const spy = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     handleServerError({ status: 204 })
-    expect(toast.error).toHaveBeenCalledWith('Content not found.')
-    spy.mockRestore()
+    expect(toast.error).toHaveBeenCalledWith('未找到相关内容')
   })
 
-  it('prefers response.data.title when provided', () => {
-    const spy = vi.spyOn(console, 'log').mockImplementation(() => undefined)
-    handleServerError({ response: { data: { title: 'Bad Request' } } })
-    expect(toast.error).toHaveBeenCalledWith('Bad Request')
-    spy.mockRestore()
+  it('falls back to default message for unknown error shapes', () => {
+    handleServerError({})
+    expect(toast.error).toHaveBeenCalledWith('操作失败，请稍后重试')
   })
 })
-

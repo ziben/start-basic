@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query'
 import { CACHE_TIME } from '~/shared/lib/query-client'
 import type { ParsedHealthMetricFlag } from '../ocr/parse-health-report-text'
@@ -105,6 +105,7 @@ export function useHealthReportsQuery(
   return useQuery({
     queryKey: healthReportKeys.list(filters),
     queryFn: () => listHealthReportsFn({ data: filters }),
+    placeholderData: keepPreviousData,
     staleTime: CACHE_TIME.SHORT,
   })
 }
@@ -278,7 +279,6 @@ export function useUpdateHealthMetric(): UseMutationResult<
     onSuccess: (_res, variables) => {
       void queryClient.invalidateQueries({ queryKey: healthReportKeys.detail(variables.reportId) })
       void queryClient.invalidateQueries({ queryKey: healthReportKeys.lists() })
-      void queryClient.invalidateQueries({ queryKey: healthReportKeys.all })
     },
   })
 }

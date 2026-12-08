@@ -23,7 +23,7 @@ export default function AdminUsers() {
           </div>
           <AdminUsersPrimaryButtons />
         </div>
-        <div className='-mx-4 flex flex-1 flex-col overflow-hidden px-4 py-1'>
+        <div className='-mx-4 flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-1 sm:-mx-5 sm:px-5'>
           <ErrorBoundary fallbackMessage="用户表格渲染失败">
             <AdminUsersTable search={search} navigate={toTableNavigate(navigate)} />
           </ErrorBoundary>

@@ -5,7 +5,7 @@ export const healthManifest = defineManifest({
   version: '1.0.0',
   dependencies: ['auth'],
   featureFlag: 'module.health.enabled',
-  routePrefixes: ['/health'],
+  routePrefixes: ['/health', '/m/health'],
   ownedTables: [
     'healthReport',
     'healthPerson',

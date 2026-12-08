@@ -8,6 +8,7 @@ export const rbacManifest = defineManifest({
     'role',
     'permission',
     'resource',
+    'action',
     'rolePermission',
     'organizationRole',
     'organizationRolePermission',

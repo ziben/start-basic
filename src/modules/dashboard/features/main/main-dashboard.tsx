@@ -9,7 +9,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Main } from '@/components/layout/main'
-import { TopNav } from '@/components/layout/top-nav'
 import { CACHE_TIME } from '~/shared/lib/query-client'
 import { dashboardQueryKeys } from '~/shared/lib/query-keys'
 import { getMainDashboardSummaryFn } from '~/shared/server-fns/dashboard.fn'
@@ -18,14 +17,6 @@ import { Analytics } from './components/analytics'
 import { RecentReportsList } from './components/recent-sales'
 
 const Overview = lazy(() => import('./components/overview').then((m) => ({ default: m.Overview })))
-
-const topNav = [
-  { title: '工作台', href: '/dashboard', isActive: true },
-  { title: '体检报告', href: '/health/reports', isActive: false },
-  { title: '题库管理', href: '/question-bank', isActive: false },
-  { title: '个人设置', href: '/settings', isActive: false },
-  { title: '帮助中心', href: '/help-center', isActive: false },
-]
 
 function downloadSummaryJson(summary: MainDashboardSummary): void {
   const blob = new Blob([JSON.stringify(summary, null, 2)], { type: 'application/json;charset=utf-8' })
@@ -48,10 +39,6 @@ export default function Dashboard() {
 
   return (
     <Main>
-      <div className='mb-4 flex items-center gap-4'>
-        <TopNav links={topNav} />
-      </div>
-
       <div className='mb-4 flex flex-wrap items-center justify-between gap-2'>
         <h1 className='text-2xl font-bold tracking-tight'>工作台概览</h1>
         <div className='flex items-center gap-2'>
@@ -84,10 +71,10 @@ export default function Dashboard() {
         <div className='space-y-4'>
           <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
             {[1, 2, 3, 4].map((item) => (
-              <Skeleton key={item} className='h-28 rounded-xl' />
+              <Skeleton key={item} className='h-28 rounded-[10px]' />
             ))}
           </div>
-          <Skeleton className='h-80 rounded-xl' />
+          <Skeleton className='h-80 rounded-[10px]' />
         </div>
       ) : (
         <Tabs defaultValue='overview' className='space-y-4'>
@@ -107,7 +94,7 @@ export default function Dashboard() {
                   <Users className='h-4 w-4 text-muted-foreground' />
                 </CardHeader>
                 <CardContent>
-                  <div className='text-2xl font-bold'>{summary.health.personCount}</div>
+                  <div className='text-2xl font-bold tabular-nums'>{summary.health.personCount}</div>
                   <p className='text-xs text-muted-foreground'>共归档 {summary.health.reportCount} 份报告</p>
                 </CardContent>
               </Card>
@@ -118,7 +105,7 @@ export default function Dashboard() {
                   <Activity className='h-4 w-4 text-muted-foreground' />
                 </CardHeader>
                 <CardContent>
-                  <div className='text-2xl font-bold'>{summary.health.abnormalMetricCount}</div>
+                  <div className='text-2xl font-bold tabular-nums'>{summary.health.abnormalMetricCount}</div>
                   <p className='text-xs text-muted-foreground'>总计 {summary.health.metricCount} 项指标</p>
                 </CardContent>
               </Card>
@@ -129,7 +116,7 @@ export default function Dashboard() {
                   <BookOpen className='h-4 w-4 text-muted-foreground' />
                 </CardHeader>
                 <CardContent>
-                  <div className='text-2xl font-bold'>{summary.questionBank.questionCount}</div>
+                  <div className='text-2xl font-bold tabular-nums'>{summary.questionBank.questionCount}</div>
                   <p className='text-xs text-muted-foreground'>{summary.questionBank.bankCount} 个题库</p>
                 </CardContent>
               </Card>
@@ -140,7 +127,7 @@ export default function Dashboard() {
                   <FileText className='h-4 w-4 text-muted-foreground' />
                 </CardHeader>
                 <CardContent>
-                  <div className='text-2xl font-bold'>{summary.questionBank.paperCount}</div>
+                  <div className='text-2xl font-bold tabular-nums'>{summary.questionBank.paperCount}</div>
                   <p className='text-xs text-muted-foreground'>支持在线编排与打印</p>
                 </CardContent>
               </Card>

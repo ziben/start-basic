@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ColumnFiltersState, OnChangeFn, PaginationState } from '~/shared/lib/tanstack-table'
 
 export type SearchRecord = Record<string, unknown>
@@ -35,13 +35,13 @@ export type UseTableUrlStateParams = {
     enabled?: boolean
     key?: string
     trim?: boolean
+    debounceMs?: number
   }
   columnFilters?: Array<
     | {
         columnId: string
         searchKey: string
         type?: 'string'
-        // Optional transformers for custom types
         serialize?: (value: unknown) => unknown
         deserialize?: (value: unknown) => unknown
       }
@@ -56,17 +56,36 @@ export type UseTableUrlStateParams = {
 }
 
 type UseTableUrlStateReturn = {
-  // Global filter
   globalFilter?: string
   onGlobalFilterChange?: OnChangeFn<string>
-  // Column filters
   columnFilters: ColumnFiltersState
   onColumnFiltersChange: OnChangeFn<ColumnFiltersState>
-  // Pagination
   pagination: PaginationState
   onPaginationChange: OnChangeFn<PaginationState>
-  // Helpers
   ensurePageInRange: (pageCount: number, opts?: { resetTo?: 'first' | 'last' }) => void
+}
+
+function buildColumnFiltersFromSearch(
+  search: SearchRecord,
+  columnFiltersCfg: NonNullable<UseTableUrlStateParams['columnFilters']>
+): ColumnFiltersState {
+  const collected: ColumnFiltersState = []
+  for (const cfg of columnFiltersCfg) {
+    const raw = search[cfg.searchKey]
+    const deserialize = cfg.deserialize ?? ((v: unknown) => v)
+    if (cfg.type === 'string') {
+      const value = (deserialize(raw) as string) ?? ''
+      if (typeof value === 'string' && value.trim() !== '') {
+        collected.push({ id: cfg.columnId, value })
+      }
+    } else {
+      const value = (deserialize(raw) as unknown[]) ?? []
+      if (Array.isArray(value) && value.length > 0) {
+        collected.push({ id: cfg.columnId, value })
+      }
+    }
+  }
+  return collected
 }
 
 export function useTableUrlState(params: UseTableUrlStateParams): UseTableUrlStateReturn {
@@ -78,78 +97,111 @@ export function useTableUrlState(params: UseTableUrlStateParams): UseTableUrlSta
     columnFilters: columnFiltersCfg = [],
   } = params
 
-  const pageKey = paginationCfg?.pageKey ?? ('page' as string)
-  const pageSizeKey = paginationCfg?.pageSizeKey ?? ('pageSize' as string)
+  const pageKey = paginationCfg?.pageKey ?? 'page'
+  const pageSizeKey = paginationCfg?.pageSizeKey ?? 'pageSize'
   const defaultPage = paginationCfg?.defaultPage ?? 1
   const defaultPageSize = paginationCfg?.defaultPageSize ?? 10
 
-  const globalFilterKey = globalFilterCfg?.key ?? ('filter' as string)
+  const globalFilterKey = globalFilterCfg?.key ?? 'filter'
   const globalFilterEnabled = globalFilterCfg?.enabled ?? true
   const trimGlobal = globalFilterCfg?.trim ?? true
+  const debounceMs = globalFilterCfg?.debounceMs ?? 250
 
-  // Build initial column filters from the current search params
-  const initialColumnFilters: ColumnFiltersState = useMemo(() => {
-    const collected: ColumnFiltersState = []
-    for (const cfg of columnFiltersCfg) {
-      const raw = (search as SearchRecord)[cfg.searchKey]
-      const deserialize = cfg.deserialize ?? ((v: unknown) => v)
-      if (cfg.type === 'string') {
-        const value = (deserialize(raw) as string) ?? ''
-        if (typeof value === 'string' && value.trim() !== '') {
-          collected.push({ id: cfg.columnId, value })
-        }
-      } else {
-        // default to array type
-        const value = (deserialize(raw) as unknown[]) ?? []
-        if (Array.isArray(value) && value.length > 0) {
-          collected.push({ id: cfg.columnId, value })
-        }
-      }
-    }
-    return collected
-  }, [columnFiltersCfg, search])
+  const initialColumnFilters = useMemo(
+    () => buildColumnFiltersFromSearch(search, columnFiltersCfg),
+    [columnFiltersCfg, search]
+  )
 
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>(initialColumnFilters)
+  const searchColumnFilterSignature = JSON.stringify(initialColumnFilters)
+  const [prevColumnFilterSignature, setPrevColumnFilterSignature] = useState(searchColumnFilterSignature)
+  if (prevColumnFilterSignature !== searchColumnFilterSignature) {
+    setPrevColumnFilterSignature(searchColumnFilterSignature)
+    setColumnFilters(initialColumnFilters)
+  }
 
   const pagination: PaginationState = useMemo(() => {
-    const rawPage = (search as SearchRecord)[pageKey]
-    const rawPageSize = (search as SearchRecord)[pageSizeKey]
+    const rawPage = search[pageKey]
+    const rawPageSize = search[pageSizeKey]
     const pageNum = typeof rawPage === 'number' ? rawPage : defaultPage
     const pageSizeNum = typeof rawPageSize === 'number' ? rawPageSize : defaultPageSize
     return { pageIndex: Math.max(0, pageNum - 1), pageSize: pageSizeNum }
   }, [search, pageKey, pageSizeKey, defaultPage, defaultPageSize])
 
-  const onPaginationChange: OnChangeFn<PaginationState> = (updater) => {
-    const next = typeof updater === 'function' ? updater(pagination) : updater
-    const nextPage = next.pageIndex + 1
-    const nextPageSize = next.pageSize
-    navigate({
-      search: (prev: SearchRecord) => ({
-        ...prev,
-        [pageKey]: nextPage <= defaultPage ? undefined : nextPage,
-        [pageSizeKey]: nextPageSize === defaultPageSize ? undefined : nextPageSize,
-      }),
-    })
+  const onPaginationChange: OnChangeFn<PaginationState> = useCallback(
+    (updater) => {
+      const next = typeof updater === 'function' ? updater(pagination) : updater
+      const nextPage = next.pageIndex + 1
+      const nextPageSize = next.pageSize
+      navigate({
+        search: (prev: SearchRecord) => ({
+          ...prev,
+          [pageKey]: nextPage <= defaultPage ? undefined : nextPage,
+          [pageSizeKey]: nextPageSize === defaultPageSize ? undefined : nextPageSize,
+        }),
+      })
+    },
+    [pagination, navigate, pageKey, pageSizeKey, defaultPage, defaultPageSize]
+  )
+
+  const searchGlobalValue = useMemo(() => {
+    if (!globalFilterEnabled) return undefined
+    const raw = search[globalFilterKey]
+    return typeof raw === 'string' ? raw : ''
+  }, [globalFilterEnabled, search, globalFilterKey])
+
+  const [globalFilter, setGlobalFilter] = useState<string | undefined>(searchGlobalValue)
+  const [prevSearchGlobalValue, setPrevSearchGlobalValue] = useState<string | undefined>(searchGlobalValue)
+  const [pendingUrlSync, setPendingUrlSync] = useState<string | null>(null)
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  if (prevSearchGlobalValue !== searchGlobalValue) {
+    setPrevSearchGlobalValue(searchGlobalValue)
+    if (pendingUrlSync !== null && searchGlobalValue === pendingUrlSync) {
+      setPendingUrlSync(null)
+    } else {
+      setPendingUrlSync(null)
+      if (globalFilterEnabled) {
+        setGlobalFilter(searchGlobalValue)
+      }
+    }
   }
 
-  const [globalFilter, setGlobalFilter] = useState<string | undefined>(() => {
-    if (!globalFilterEnabled) return undefined
-    const raw = (search as SearchRecord)[globalFilterKey]
-    return typeof raw === 'string' ? raw : ''
-  })
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current)
+      }
+    }
+  }, [])
 
   const onGlobalFilterChange: OnChangeFn<string> | undefined = globalFilterEnabled
     ? (updater) => {
         const next = typeof updater === 'function' ? updater(globalFilter ?? '') : updater
-        const value = trimGlobal ? next.trim() : next
-        setGlobalFilter(value)
-        navigate({
-          search: (prev: SearchRecord) => ({
-            ...prev,
-            [pageKey]: undefined,
-            [globalFilterKey]: value ? value : undefined,
-          }),
-        })
+        setGlobalFilter(next)
+
+        const normalizedForUrl = trimGlobal ? next.trim() : next
+        if (debounceTimerRef.current) {
+          clearTimeout(debounceTimerRef.current)
+        }
+
+        const commitUrl = () => {
+          setPendingUrlSync(normalizedForUrl)
+          navigate({
+            replace: true,
+            search: (prev: SearchRecord) => ({
+              ...prev,
+              [pageKey]: undefined,
+              [globalFilterKey]: normalizedForUrl ? normalizedForUrl : undefined,
+            }),
+          })
+        }
+
+        if (debounceMs <= 0 || next === '') {
+          commitUrl()
+        } else {
+          debounceTimerRef.current = setTimeout(commitUrl, debounceMs)
+        }
       }
     : undefined
 
@@ -166,12 +218,13 @@ export function useTableUrlState(params: UseTableUrlStateParams): UseTableUrlSta
         const value = typeof found?.value === 'string' ? (found.value as string) : ''
         patch[cfg.searchKey] = value.trim() !== '' ? serialize(value) : undefined
       } else {
-        const value = Array.isArray(found?.value) ? (found!.value as unknown[]) : []
+        const value = Array.isArray(found?.value) ? (found.value as unknown[]) : []
         patch[cfg.searchKey] = value.length > 0 ? serialize(value) : undefined
       }
     }
 
     navigate({
+      replace: true,
       search: (prev: SearchRecord) => ({
         ...prev,
         [pageKey]: undefined,
@@ -181,7 +234,7 @@ export function useTableUrlState(params: UseTableUrlStateParams): UseTableUrlSta
   }
 
   const ensurePageInRange = (pageCount: number, opts: { resetTo?: 'first' | 'last' } = { resetTo: 'first' }) => {
-    const currentPage = (search as SearchRecord)[pageKey]
+    const currentPage = search[pageKey]
     const pageNum = typeof currentPage === 'number' ? currentPage : defaultPage
     if (pageCount > 0 && pageNum > pageCount) {
       navigate({

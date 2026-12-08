@@ -1,12 +1,13 @@
 import React from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { ArrowRight, ChevronRight, Laptop, Moon, Sun, User, Building } from 'lucide-react'
+import { ArrowRight, ChevronRight, Laptop, Loader2, Moon, Sun, User, Building } from 'lucide-react'
 import { globalSearchFn } from '~/modules/admin/shared/sidebar/search-api.fn'
 import { useSidebar } from '~/modules/admin/shared/sidebar'
 import { iconResolver } from '@/shared/utils/icon-resolver'
+import { useAuth } from '@/shared/context/auth-context'
 import { useSearch } from '@/shared/context/search-provider'
 import { useTheme } from '@/shared/context/theme-provider'
-import { useTabs } from '@/shared/context/tab-context'
+import { useTabState } from '@/shared/context/tab-context'
 import {
   CommandDialog,
   CommandEmpty,
@@ -35,25 +36,54 @@ export function CommandMenu() {
   const navigate = useNavigate()
   const { setTheme } = useTheme()
   const { open, setOpen } = useSearch()
+  const { user } = useAuth()
+
+  const isAdmin = React.useMemo(() => {
+    const roles = (user?.role ?? '')
+      .split(',')
+      .map((r) => r.trim())
+      .filter(Boolean)
+    return roles.includes('admin') || roles.includes('superadmin')
+  }, [user?.role])
 
   const [search, setSearch] = React.useState('')
+  const [isSearching, setIsSearching] = React.useState(false)
   const [searchResults, setSearchResults] = React.useState<{
     users: GlobalSearchUser[]
     orgs: GlobalSearchOrg[]
   }>({ users: [], orgs: [] })
+  const requestIdRef = React.useRef(0)
 
   React.useEffect(() => {
-    if (!search || search.length < 2) {
+    const keyword = search.trim()
+    if (!open || !isAdmin || keyword.length < 2) {
       return
     }
 
+    const requestId = ++requestIdRef.current
     const timer = setTimeout(async () => {
-      const results = await globalSearchFn({ data: search })
-      setSearchResults(results)
-    }, 300)
+      setIsSearching(true)
+      try {
+        const results = await globalSearchFn({ data: keyword })
+        if (requestId === requestIdRef.current) {
+          setSearchResults(results)
+        }
+      } catch {
+        if (requestId === requestIdRef.current) {
+          setSearchResults({ users: [], orgs: [] })
+        }
+      } finally {
+        if (requestId === requestIdRef.current) {
+          setIsSearching(false)
+        }
+      }
+    }, 250)
 
-    return () => clearTimeout(timer)
-  }, [search])
+    return () => {
+      clearTimeout(timer)
+      setIsSearching(false)
+    }
+  }, [search, open, isAdmin])
 
   const runCommand = React.useCallback(
     (command: () => unknown) => {
@@ -64,27 +94,25 @@ export function CommandMenu() {
     [setOpen]
   )
 
-  const { data: appSidebar } = useSidebar(iconResolver, 'APP')
-  const { data: adminSidebar } = useSidebar(iconResolver, 'ADMIN')
+  const { data: appSidebar } = useSidebar(iconResolver, 'APP', { enabled: open })
+  const { data: adminSidebar } = useSidebar(iconResolver, 'ADMIN', { enabled: open && isAdmin })
 
-  const { tabs } = useTabs() || { tabs: [] }
+  const { tabs } = useTabState()
 
   const navGroups = React.useMemo(() => {
     const groups: NavGroup[] = []
 
-    // 1. Add Active Tabs as first group if any
     if (tabs.length > 0) {
       groups.push({
-        title: 'Active Tabs',
-        items: tabs.map(tab => ({
+        title: '已打开标签',
+        items: tabs.map((tab) => ({
           title: tab.title,
           url: tab.path,
-          icon: tab.icon || ArrowRight
-        }))
+          icon: tab.icon || ArrowRight,
+        })),
       })
     }
 
-    // Helper to add or merge groups from sidebars
     const addGroups = (sourceGroups: NavGroup[]) => {
       sourceGroups.forEach((sourceGroup) => {
         const existingGroup = groups.find((g) => g.title === sourceGroup.title)
@@ -103,24 +131,28 @@ export function CommandMenu() {
     }
 
     if (appSidebar) addGroups(appSidebar.navGroups)
-    if (adminSidebar) addGroups(adminSidebar.navGroups)
+    if (isAdmin && adminSidebar) addGroups(adminSidebar.navGroups)
 
     return groups
-  }, [appSidebar, adminSidebar, tabs])
+  }, [appSidebar, adminSidebar, isAdmin, tabs])
 
   const isNavLink = (item: NavItem): item is NavLink => 'url' in item
-  const displayedSearchResults = search.length < 2 ? { users: [], orgs: [] } : searchResults
+  const displayedSearchResults =
+    !isAdmin || search.trim().length < 2 ? { users: [], orgs: [] } : searchResults
 
   return (
     <CommandDialog modal open={open} onOpenChange={setOpen}>
-      <CommandInput
-        placeholder='Type a command or search...'
-        value={search}
-        onValueChange={setSearch}
-      />
+      <CommandInput placeholder='搜索页面、功能或命令...' value={search} onValueChange={setSearch} />
       <CommandList>
         <ScrollArea type='hover' className='h-72 pe-1'>
-          <CommandEmpty>No results found.</CommandEmpty>
+          {isSearching ? (
+            <div className='flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground'>
+              <Loader2 className='size-3.5 animate-spin' />
+              正在检索...
+            </div>
+          ) : (
+            <CommandEmpty>未找到匹配结果</CommandEmpty>
+          )}
           {navGroups.map((group: NavGroup) => (
             <CommandGroup key={group.title} heading={group.title}>
               {group.items.map((navItem: NavItem, i: number) => {
@@ -130,7 +162,7 @@ export function CommandMenu() {
                       key={`${navItem.url}-${i}`}
                       value={`${group.title} ${navItem.title} ${navItem.url}`}
                       onSelect={() => {
-                        runCommand(() => navigate({ to: navItem.url }))
+                        runCommand(() => navigate({ to: navItem.url as never }))
                       }}
                     >
                       <div className='flex size-4 items-center justify-center'>
@@ -140,12 +172,12 @@ export function CommandMenu() {
                     </CommandItem>
                   )
 
-                return (navItem as NavCollapsible).items?.map((subItem, i) => (
+                return (navItem as NavCollapsible).items?.map((subItem, idx) => (
                   <CommandItem
-                    key={`${navItem.title}-${subItem.url}-${i}`}
+                    key={`${navItem.title}-${subItem.url}-${idx}`}
                     value={`${group.title} ${navItem.title} ${subItem.title} ${subItem.url}`}
                     onSelect={() => {
-                      runCommand(() => navigate({ to: subItem.url }))
+                      runCommand(() => navigate({ to: subItem.url as never }))
                     }}
                   >
                     <div className='flex size-4 items-center justify-center'>
@@ -159,24 +191,24 @@ export function CommandMenu() {
           ))}
 
           {displayedSearchResults.users.length > 0 && (
-            <CommandGroup heading='Users'>
-              {displayedSearchResults.users.map((user) => (
+            <CommandGroup heading='用户'>
+              {displayedSearchResults.users.map((u) => (
                 <CommandItem
-                  key={user.id}
-                  value={`user ${user.name} ${user.email}`}
+                  key={u.id}
+                  value={`user ${u.name ?? ''} ${u.email}`}
                   onSelect={() => {
                     runCommand(() =>
                       navigate({
                         to: '/admin/users',
-                        search: (prev) => ({ ...prev, filter: user.id }),
+                        search: (prev) => ({ ...prev, filter: u.id }),
                       })
                     )
                   }}
                 >
                   <User className='size-4' />
                   <div className='flex flex-col'>
-                    <span>{user.name}</span>
-                    <span className='text-xs text-muted-foreground'>{user.email}</span>
+                    <span>{u.name}</span>
+                    <span className='text-xs text-muted-foreground'>{u.email}</span>
                   </div>
                 </CommandItem>
               ))}
@@ -184,11 +216,11 @@ export function CommandMenu() {
           )}
 
           {displayedSearchResults.orgs.length > 0 && (
-            <CommandGroup heading='Organizations'>
+            <CommandGroup heading='组织'>
               {displayedSearchResults.orgs.map((org) => (
                 <CommandItem
                   key={org.id}
-                  value={`org ${org.name} ${org.slug}`}
+                  value={`org ${org.name} ${org.slug ?? ''}`}
                   onSelect={() => {
                     runCommand(() =>
                       navigate({
@@ -209,17 +241,17 @@ export function CommandMenu() {
           )}
 
           <CommandSeparator />
-          <CommandGroup heading='Theme'>
+          <CommandGroup heading='外观主题'>
             <CommandItem onSelect={() => runCommand(() => setTheme('light'))}>
-              <Sun /> <span>Light</span>
+              <Sun /> <span>浅色</span>
             </CommandItem>
             <CommandItem onSelect={() => runCommand(() => setTheme('dark'))}>
               <Moon className='scale-90' />
-              <span>Dark</span>
+              <span>深色</span>
             </CommandItem>
             <CommandItem onSelect={() => runCommand(() => setTheme('system'))}>
               <Laptop />
-              <span>System</span>
+              <span>跟随系统</span>
             </CommandItem>
           </CommandGroup>
         </ScrollArea>
@@ -227,6 +259,3 @@ export function CommandMenu() {
     </CommandDialog>
   )
 }
-
-
-

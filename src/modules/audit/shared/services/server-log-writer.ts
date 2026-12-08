@@ -55,6 +55,7 @@ type QueueState = {
   flushing: Promise<void> | null
   consecutiveFailures: number
   stats: LogQueueStats
+  ensuredDirs: Set<string>
 }
 
 const MAX_PENDING_LOGS = 5000
@@ -71,6 +72,7 @@ function getQueue(): QueueState {
       flushing: null,
       consecutiveFailures: 0,
       stats: { droppedOverflow: 0, dbWriteFailures: 0, localWriteFailures: 0 },
+      ensuredDirs: new Set<string>(),
     }
   }
   return globalForLogs.__logQueue
@@ -137,9 +139,12 @@ function resolveSafeLogDir(): string {
   return candidate
 }
 
-async function ensureLogsDir() {
+async function ensureLogsDir(queue: QueueState) {
   const dir = resolveSafeLogDir()
-  await mkdir(dir, { recursive: true })
+  if (process.env.VITEST || !queue.ensuredDirs.has(dir)) {
+    await mkdir(dir, { recursive: true })
+    queue.ensuredDirs.add(dir)
+  }
   return dir
 }
 
@@ -300,7 +305,7 @@ export async function writeSystemLog(input: SystemLogInput) {
   }
 
   try {
-    const dir = await ensureLogsDir()
+    const dir = await ensureLogsDir(queue)
     const filePath = path.join(dir, `system-${toDateKey(now)}-${input.level}.jsonl`)
     await appendJsonl(filePath, entry)
   } catch {
@@ -336,7 +341,7 @@ export async function writeAuditLog(input: AuditLogInput) {
   }
 
   try {
-    const dir = await ensureLogsDir()
+    const dir = await ensureLogsDir(queue)
     const filePath = path.join(dir, `audit-${toDateKey(now)}.jsonl`)
     await appendJsonl(filePath, entry)
   } catch {

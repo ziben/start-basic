@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { createServerFn } from '@tanstack/react-start'
 import type { PrismaClient } from '~/generated/prisma/client'
+import { ServiceError } from '~/shared/utils/service-error'
 import { PrepayRequestSchema } from '../schemas/prepay'
 import { createPrepayOrder } from '../services/create-prepay-order.service'
 import {
@@ -49,6 +50,9 @@ export async function handleCreatePrepayOrder(
   const { getWeChatPayClient } = await import('../lib/wechat-pay')
 
   const session = await auth.api.getSession({ headers })
+  if (session?.user?.banned) {
+    throw new ServiceError('FORBIDDEN', '账号已被封禁')
+  }
   const prisma = await getDb()
   const wechatPayClient = await getWeChatPayClient()
 
@@ -74,6 +78,9 @@ async function getPaymentRequestContext(headers: Headers): Promise<PaymentReques
   const { getDb } = await import('~/shared/lib/db')
 
   const session = await auth.api.getSession({ headers })
+  if (session?.user?.banned) {
+    throw new ServiceError('FORBIDDEN', '账号已被封禁')
+  }
   const prisma = await getDb()
 
   return {

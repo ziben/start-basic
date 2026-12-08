@@ -68,7 +68,6 @@ model HealthPerson {
   vitalLogs         HealthVitalLog[]
   followUps         HealthFollowUp[]
 
-  @@index([ownerUserId])
   @@index([ownerUserId, name])
   @@index([ownerUserId, deletedAt])
   @@map("health_person")
@@ -97,10 +96,10 @@ model HealthReport {
   followUps          HealthFollowUp[]      @relation("FollowUpSourceReport")
   completedFollowUps HealthFollowUp[]      @relation("FollowUpCompletedReport")
 
-  @@index([userId])
   @@index([personId])
   @@index([userId, createdAt])
   @@index([userId, deletedAt])
+  @@index([userId, personId, deletedAt])
   @@index([examDate])
   @@index([createdAt])
   @@map("health_report")
@@ -138,6 +137,7 @@ model HealthMetricResult {
   createdAt      DateTime             @default(now())
 
   @@index([reportId])
+  @@index([reportId, flag])
   @@index([metricId])
   @@index([rawName])
   @@map("health_metric_result")

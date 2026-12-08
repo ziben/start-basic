@@ -17,6 +17,7 @@ model NavGroup {
   roleNavGroups     RoleNavGroup[] // 关联角色
   userRoleNavGroups UserRoleNavGroup[] // 用户角色关联
 
+  @@index([scope, orderIndex])
   @@map("nav_group")
 }
 
@@ -55,6 +56,7 @@ model RoleNavGroup {
   createdAt  DateTime @default(now())
 
   @@unique([roleName, navGroupId])
+  @@index([navGroupId])
   @@map("role_nav_group")
 }
 

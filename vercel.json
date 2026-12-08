@@ -1,11 +1,13 @@
 {
-  "buildCommand": "pnpm build",
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "pnpm install --frozen-lockfile",
+  "buildCommand": "pnpm run build:vercel",
   "outputDirectory": "dist/client",
   "framework": null,
-  "installCommand": "pnpm install",
   "functions": {
     "api/ssr.ts": {
-      "runtime": "nodejs20.x"
+      "includeFiles": "dist/server/**",
+      "maxDuration": 30
     }
   },
   "rewrites": [

@@ -20,14 +20,12 @@ export const checkPermissionFn = createServerFn({ method: 'GET' })
   .validator(z.object({ permission: z.string(), organizationId: z.string().optional() }))
   .handler(async ({ data }) => {
     const { getRequest } = await import('@tanstack/react-start/server')
-    const { auth } = await import('~/modules/auth/shared/lib/auth')
+    const { getRequestSession } = await import('~/modules/auth/shared/lib/request-session')
     const { checkPermission } = await import('~/modules/admin/shared/lib/permission-check')
 
     const request = getRequest()
-    if (!request) throw new Error('无法获取请求信息')
-
-    const session = await auth.api.getSession({ headers: request.headers })
-    if (!session?.user) return false
+    const session = await getRequestSession()
+    if (!session?.user || session.user.banned) return false
 
     return checkPermission(
       session.user.id,
@@ -35,6 +33,6 @@ export const checkPermissionFn = createServerFn({ method: 'GET' })
       {
         organizationId: data.organizationId,
       },
-      request.headers
+      request?.headers
     )
   })

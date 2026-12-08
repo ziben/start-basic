@@ -41,6 +41,8 @@ model User {
 
   @@unique([email])
   @@unique([username])
+  @@index([createdAt])
+  @@index([banned])
   @@map("user")
 }
 
@@ -102,7 +104,6 @@ model Account {
   updatedAt             DateTime  @updatedAt
 
   @@unique([providerId, accountId])
-  @@index([userId])
   @@index([userId, providerId])
   @@map("account")
 }
@@ -160,7 +161,6 @@ model TeamMember {
   createdAt DateTime?
 
   @@unique([teamId, userId])
-  @@index([teamId])
   @@index([userId])
   @@map("teamMember")
 }
@@ -182,7 +182,6 @@ model Member {
   createdAt DateTime
 
   @@unique([organizationId, userId])
-  @@index([organizationId])
   @@index([userId])
   @@index([departmentId])
   @@index([organizationRoleId])

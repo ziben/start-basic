@@ -6,8 +6,8 @@ export function AnalyticsChart({ data }: { data: readonly MonthlyActivityPoint[]
     <ResponsiveContainer width='100%' height={300}>
       <AreaChart data={[...data]}>
         <CartesianGrid strokeDasharray='3 3' vertical={false} stroke='var(--border)' opacity={0.5} />
-        <XAxis dataKey='label' stroke='#888888' fontSize={12} tickLine={false} axisLine={false} />
-        <YAxis allowDecimals={false} stroke='#888888' fontSize={12} tickLine={false} axisLine={false} />
+        <XAxis dataKey='label' stroke='var(--muted-foreground)' fontSize={12} tickLine={false} axisLine={false} />
+        <YAxis allowDecimals={false} stroke='var(--muted-foreground)' fontSize={12} tickLine={false} axisLine={false} />
         <Tooltip
           content={({ active, payload }) => {
             if (!active || !payload?.length) return null

@@ -33,7 +33,7 @@ type AdminUserMutateDialogProps = {
 export function AdminUsersMutateDialog({ currentRow, open, onOpenChange }: AdminUserMutateDialogProps) {
   const isEdit = !!currentRow
   const { t } = useTranslation()
-  const { data: rolesData } = useRoles({ page: 1, pageSize: 100 })
+  const { data: rolesData } = useRoles({ page: 1, pageSize: 100 }, { enabled: open })
   const roles = (rolesData?.items ?? []) as Array<{ id: string; name: string; displayName: string }>
 
   const formSchema = useMemo(() => {
@@ -303,7 +303,7 @@ export function AdminUsersMutateDialog({ currentRow, open, onOpenChange }: Admin
                     <FormControl>
                       <RadioGroup
                         onValueChange={(v) => field.onChange(v === 'true')}
-                        defaultValue={String(field.value)}
+                        value={String(field.value)}
                         className='col-span-4 flex gap-4'
                       >
                         <FormItem className='flex items-center space-y-0 space-x-2'>
@@ -368,8 +368,16 @@ export function AdminUsersMutateDialog({ currentRow, open, onOpenChange }: Admin
           </Form>
         </div>
         <DialogFooter>
+          <Button
+            type='button'
+            variant='outline'
+            onClick={() => onOpenChange(false)}
+            disabled={updateMutation.isPending || createMutation.isPending}
+          >
+            取消
+          </Button>
           <Button type='submit' form='user-form' disabled={updateMutation.isPending || createMutation.isPending}>
-            {t('common.buttons.save')}
+            {updateMutation.isPending || createMutation.isPending ? '保存中...' : t('common.buttons.save')}
           </Button>
         </DialogFooter>
       </DialogContent>

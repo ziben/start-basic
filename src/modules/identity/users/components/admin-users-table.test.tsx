@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AdminUsersTable } from './admin-users-table'
 
@@ -52,7 +52,10 @@ beforeEach(() => {
   vi.clearAllMocks()
   mocks.query.mockReturnValue(result())
 })
-afterEach(cleanup)
+afterEach(() => {
+  vi.useRealTimers()
+  cleanup()
+})
 
 it('does not move a selected user onto a different record after a list refresh', () => {
   const view = render(<AdminUsersTable search={{}} navigate={navigate} />)
@@ -64,10 +67,18 @@ it('does not move a selected user onto a different record after a list refresh',
 })
 
 it.each(['Next page', 'Filter'])('clears selection when using %s', (action) => {
+  if (action === 'Filter') {
+    vi.useFakeTimers()
+  }
   render(<AdminUsersTable search={{}} navigate={navigate} />)
   fireEvent.click(screen.getByRole('button', { name: 'Alice' }))
   fireEvent.click(screen.getByRole('button', { name: action }))
   expect(screen.getByTestId('selected')).toBeEmptyDOMElement()
+  if (action === 'Filter') {
+    act(() => {
+      vi.advanceTimersByTime(300)
+    })
+  }
   expect(navigate).toHaveBeenCalled()
 })
 

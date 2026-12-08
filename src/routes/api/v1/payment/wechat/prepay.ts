@@ -5,22 +5,7 @@ import { assertModuleEnabled } from '~/modules/module-flags'
 import { PrepayRequestSchema } from '~/modules/payment/shared/schemas/prepay'
 import { createPrepayOrder } from '~/modules/payment/shared/services/create-prepay-order.service'
 import { getDb } from '~/shared/lib/db'
-import { ServiceError } from '~/shared/utils/service-error'
-
-function serviceErrorStatus(code: ServiceError['code']): number {
-  switch (code) {
-    case 'BAD_REQUEST':
-      return 400
-    case 'UNAUTHORIZED':
-      return 401
-    case 'FORBIDDEN':
-      return 403
-    case 'NOT_FOUND':
-      return 404
-    default:
-      return 500
-  }
-}
+import { toSafeError, ServiceError } from '~/shared/utils/service-error'
 
 export const Route = createFileRoute('/api/v1/payment/wechat/prepay')({
   server: {
@@ -33,6 +18,13 @@ export const Route = createFileRoute('/api/v1/payment/wechat/prepay')({
           if (!session?.user) {
             return new Response(JSON.stringify({ error: 'Unauthorized' }), {
               status: 401,
+              headers: { 'Content-Type': 'application/json' },
+            })
+          }
+
+          if (session.user.banned) {
+            return new Response(JSON.stringify({ error: '账号已被封禁' }), {
+              status: 403,
               headers: { 'Content-Type': 'application/json' },
             })
           }
@@ -82,8 +74,9 @@ export const Route = createFileRoute('/api/v1/payment/wechat/prepay')({
         } catch (error) {
           console.error('[API prepay error]:', error)
           if (error instanceof ServiceError) {
-            return new Response(JSON.stringify({ error: error.message }), {
-              status: serviceErrorStatus(error.code),
+            const safe = toSafeError(error)
+            return new Response(JSON.stringify({ error: safe.message }), {
+              status: safe.status,
               headers: { 'Content-Type': 'application/json' },
             })
           }

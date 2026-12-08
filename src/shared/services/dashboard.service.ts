@@ -161,6 +161,14 @@ export function buildTrafficBuckets(
   }))
 }
 
+type RawSqlDb = {
+  $queryRaw: <T = unknown>(strings: TemplateStringsArray, ...values: unknown[]) => Promise<T>
+}
+
+function hasQueryRaw(db: unknown): boolean {
+  return typeof (db as { $queryRaw?: unknown })?.$queryRaw === 'function'
+}
+
 export async function getMainDashboardSummary(userId: string): Promise<MainDashboardSummary> {
   const db = await getDb()
   const now = new Date()
@@ -168,6 +176,7 @@ export async function getMainDashboardSummary(userId: string): Promise<MainDashb
   const rangeStart = months[0]?.start ?? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 1))
 
   const followUpHorizon = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
+  const rawDb = hasQueryRaw(db) ? (db as unknown as RawSqlDb) : null
 
   const [
     personCount,
@@ -178,9 +187,9 @@ export async function getMainDashboardSummary(userId: string): Promise<MainDashb
     bankCount,
     questionCount,
     paperCount,
-    monthlyReports,
-    monthlyPapers,
-    monthlyImports,
+    monthlyReportsAgg,
+    monthlyPapersAgg,
+    monthlyImportsAgg,
     recentAuditRows,
     upcomingFollowUpsRaw,
   ] = await Promise.all([
@@ -209,18 +218,39 @@ export async function getMainDashboardSummary(userId: string): Promise<MainDashb
     db.questionBank.count({ where: { ownerId: userId, archived: false } }),
     db.bankQuestion.count({ where: { bank: { ownerId: userId, archived: false } } }),
     db.questionPaper.count({ where: { ownerId: userId, archived: false } }),
-    db.healthReport.findMany({
-      where: { userId, deletedAt: null, createdAt: { gte: rangeStart } },
-      select: { createdAt: true },
-    }),
-    db.questionPaper.findMany({
-      where: { ownerId: userId, createdAt: { gte: rangeStart } },
-      select: { createdAt: true },
-    }),
-    db.questionImportBatch.findMany({
-      where: { actorId: userId, createdAt: { gte: rangeStart } },
-      select: { createdAt: true },
-    }),
+    rawDb
+      ? rawDb.$queryRaw<Array<{ key: string; count: number }>>`
+          SELECT to_char("createdAt" AT TIME ZONE 'UTC', 'YYYY-MM') AS key, COUNT(*)::int AS count
+          FROM "health_report"
+          WHERE "userId" = ${userId} AND "deletedAt" IS NULL AND "createdAt" >= ${rangeStart}
+          GROUP BY 1
+        `
+      : db.healthReport.findMany({
+          where: { userId, deletedAt: null, createdAt: { gte: rangeStart } },
+          select: { createdAt: true },
+        }),
+    rawDb
+      ? rawDb.$queryRaw<Array<{ key: string; count: number }>>`
+          SELECT to_char("createdAt" AT TIME ZONE 'UTC', 'YYYY-MM') AS key, COUNT(*)::int AS count
+          FROM "question_paper"
+          WHERE "ownerId" = ${userId} AND "createdAt" >= ${rangeStart}
+          GROUP BY 1
+        `
+      : db.questionPaper.findMany({
+          where: { ownerId: userId, createdAt: { gte: rangeStart } },
+          select: { createdAt: true },
+        }),
+    rawDb
+      ? rawDb.$queryRaw<Array<{ key: string; count: number }>>`
+          SELECT to_char("createdAt" AT TIME ZONE 'UTC', 'YYYY-MM') AS key, COUNT(*)::int AS count
+          FROM "question_import_batch"
+          WHERE "actorId" = ${userId} AND "createdAt" >= ${rangeStart}
+          GROUP BY 1
+        `
+      : db.questionImportBatch.findMany({
+          where: { actorId: userId, createdAt: { gte: rangeStart } },
+          select: { createdAt: true },
+        }),
     db.auditLog.findMany({
       where: { actorUserId: userId },
       orderBy: { createdAt: 'desc' },
@@ -269,15 +299,25 @@ export async function getMainDashboardSummary(userId: string): Promise<MainDashb
     months.map((m) => [m.key, { monthKey: m.key, label: m.label, healthReports: 0, questionActivity: 0 }])
   )
 
-  for (const row of monthlyReports) {
-    const key = `${row.createdAt.getUTCFullYear()}-${String(row.createdAt.getUTCMonth() + 1).padStart(2, '0')}`
-    const entry = monthMap.get(key)
-    if (entry) entry.healthReports += 1
+  for (const row of monthlyReportsAgg) {
+    if ('key' in row) {
+      const entry = monthMap.get(row.key)
+      if (entry) entry.healthReports += Number(row.count)
+    } else {
+      const key = `${row.createdAt.getUTCFullYear()}-${String(row.createdAt.getUTCMonth() + 1).padStart(2, '0')}`
+      const entry = monthMap.get(key)
+      if (entry) entry.healthReports += 1
+    }
   }
-  for (const row of [...monthlyPapers, ...monthlyImports]) {
-    const key = `${row.createdAt.getUTCFullYear()}-${String(row.createdAt.getUTCMonth() + 1).padStart(2, '0')}`
-    const entry = monthMap.get(key)
-    if (entry) entry.questionActivity += 1
+  for (const row of [...monthlyPapersAgg, ...monthlyImportsAgg]) {
+    if ('key' in row) {
+      const entry = monthMap.get(row.key)
+      if (entry) entry.questionActivity += Number(row.count)
+    } else {
+      const key = `${row.createdAt.getUTCFullYear()}-${String(row.createdAt.getUTCMonth() + 1).padStart(2, '0')}`
+      const entry = monthMap.get(key)
+      if (entry) entry.questionActivity += 1
+    }
   }
 
   const dayMs = 24 * 60 * 60 * 1000
@@ -337,12 +377,18 @@ export async function getAdminDashboardSummary(): Promise<AdminDashboardSummary>
   const now = new Date()
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
   const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000)
+  const rawDb = hasQueryRaw(db) ? (db as unknown as RawSqlDb) : null
+
+  const bucketOrigin = new Date(now)
+  bucketOrigin.setMinutes(0, 0, 0)
+  bucketOrigin.setHours(bucketOrigin.getHours() - 21)
 
   const [
     totalUsers,
     newLast30Days,
     activeSessions,
-    logs24h,
+    trafficSummaryOrLogs,
+    trafficBucketRows,
     paidAggregate,
     totalHealthReports,
     totalQuestionBanks,
@@ -351,10 +397,36 @@ export async function getAdminDashboardSummary(): Promise<AdminDashboardSummary>
     db.user.count(),
     db.user.count({ where: { createdAt: { gte: thirtyDaysAgo } } }),
     db.session.count({ where: { expiresAt: { gt: now } } }),
-    db.systemLog.findMany({
-      where: { createdAt: { gte: oneDayAgo } },
-      select: { createdAt: true, durationMs: true, status: true },
-    }),
+    rawDb
+      ? rawDb.$queryRaw<
+          Array<{ requests: number; errorCount: number; avgLatencyMs: number; p95LatencyMs: number }>
+        >`
+          SELECT
+            COUNT(*)::int AS requests,
+            COALESCE(SUM(CASE WHEN "status" >= 500 THEN 1 ELSE 0 END), 0)::int AS "errorCount",
+            COALESCE(ROUND(AVG("durationMs")), 0)::int AS "avgLatencyMs",
+            COALESCE(ROUND(percentile_cont(0.95) WITHIN GROUP (ORDER BY "durationMs")), 0)::int AS "p95LatencyMs"
+          FROM "system_log"
+          WHERE "createdAt" >= ${oneDayAgo}
+        `
+      : db.systemLog.findMany({
+          where: { createdAt: { gte: oneDayAgo } },
+          select: { createdAt: true, durationMs: true, status: true },
+        }),
+    rawDb
+      ? rawDb.$queryRaw<
+          Array<{ bucketIndex: number; requests: number; avgLatencyMs: number; errors: number }>
+        >`
+          SELECT
+            LEAST(7, GREATEST(0, FLOOR(EXTRACT(EPOCH FROM ("createdAt" - ${bucketOrigin})) / 10800)::int)) AS "bucketIndex",
+            COUNT(*)::int AS requests,
+            COALESCE(ROUND(AVG("durationMs")), 0)::int AS "avgLatencyMs",
+            COALESCE(SUM(CASE WHEN "status" >= 500 THEN 1 ELSE 0 END), 0)::int AS errors
+          FROM "system_log"
+          WHERE "createdAt" >= ${oneDayAgo}
+          GROUP BY 1
+        `
+      : Promise.resolve(null),
     db.paymentOrder.aggregate({
       where: { status: 'SUCCESS' },
       _count: { _all: true },
@@ -377,12 +449,49 @@ export async function getAdminDashboardSummary(): Promise<AdminDashboardSummary>
     }),
   ])
 
-  const durations = logs24h.map((log) => log.durationMs)
-  const requests = logs24h.length
-  const errorCount = logs24h.filter((log) => log.status >= 500).length
-  const avgLatencyMs =
-    requests > 0 ? Math.round(durations.reduce((acc, value) => acc + value, 0) / requests) : 0
-  const p95LatencyMs = computePercentile(durations, 95)
+  let requests: number
+  let errorCount: number
+  let avgLatencyMs: number
+  let p95LatencyMs: number
+  let buckets: AdminTrafficBucket[]
+
+  if (rawDb && trafficBucketRows !== null) {
+    const summaryRow = (
+      trafficSummaryOrLogs as Array<{
+        requests: number
+        errorCount: number
+        avgLatencyMs: number
+        p95LatencyMs: number
+      }>
+    )[0]
+    requests = Number(summaryRow?.requests ?? 0)
+    errorCount = Number(summaryRow?.errorCount ?? 0)
+    avgLatencyMs = Number(summaryRow?.avgLatencyMs ?? 0)
+    p95LatencyMs = Number(summaryRow?.p95LatencyMs ?? 0)
+
+    const byIndex = new Map(trafficBucketRows.map((row) => [Number(row.bucketIndex), row]))
+    buckets = Array.from({ length: 8 }, (_, index) => {
+      const slot = new Date(bucketOrigin.getTime() + index * 3 * 60 * 60 * 1000)
+      const hour = String(slot.getHours()).padStart(2, '0')
+      const hit = byIndex.get(index)
+      return {
+        time: `${hour}:00`,
+        requests: Number(hit?.requests ?? 0),
+        latency: Number(hit?.avgLatencyMs ?? 0),
+        errors: Number(hit?.errors ?? 0),
+      }
+    })
+  } else {
+    const logs24h = trafficSummaryOrLogs as Array<{ createdAt: Date; durationMs: number; status: number }>
+    const durations = logs24h.map((log) => log.durationMs)
+    requests = logs24h.length
+    errorCount = logs24h.filter((log) => log.status >= 500).length
+    avgLatencyMs =
+      requests > 0 ? Math.round(durations.reduce((acc, value) => acc + value, 0) / requests) : 0
+    p95LatencyMs = computePercentile(durations, 95)
+    buckets = buildTrafficBuckets(logs24h, now)
+  }
+
   const availabilityPercent =
     requests > 0 ? Number((((requests - errorCount) / requests) * 100).toFixed(2)) : 100
 
@@ -399,7 +508,7 @@ export async function getAdminDashboardSummary(): Promise<AdminDashboardSummary>
       p95LatencyMs,
       errorCount,
       availabilityPercent,
-      buckets: buildTrafficBuckets(logs24h, now),
+      buckets,
     },
     business: {
       paidOrdersCount: paidAggregate._count._all,

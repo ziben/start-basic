@@ -12,17 +12,17 @@ import { TabContent } from '@/components/layout/tab-content'
 import { SkipToMain } from '@/components/skip-to-main'
 import { AppHeader } from '@/components/layout/app-header'
 
+const ADMIN_SEO_CONFIG = {
+  appName: env.VITE_ADMIN_APP_NAME ?? env.VITE_APP_NAME ?? 'Zi Start',
+  appDesc: env.VITE_ADMIN_APP_DESC ?? env.VITE_APP_DESC ?? 'Zi Start.',
+  titleTemplate: '{{pageTitle}} | {{appName}}',
+  descriptionTemplate: '{{pageDesc}} · {{appName}}',
+} as const
+
 export function AdminLayout(): React.ReactElement {
   const defaultOpen = getCookie('sidebar_state') !== 'false'
   return (
-    <SeoConfigProvider
-      config={{
-        appName: env.VITE_ADMIN_APP_NAME ?? env.VITE_APP_NAME ?? 'Zi Start',
-        appDesc: env.VITE_ADMIN_APP_DESC ?? env.VITE_APP_DESC ?? 'Zi Start.',
-        titleTemplate: '{{pageTitle}} | {{appName}}',
-        descriptionTemplate: '{{pageDesc}} · {{appName}}',
-      }}
-    >
+    <SeoConfigProvider config={ADMIN_SEO_CONFIG}>
       <LayoutProvider>
         <TabProvider>
           <SearchProvider>
@@ -31,19 +31,14 @@ export function AdminLayout(): React.ReactElement {
               <AdminSidebar />
               <SidebarInset
                 className={cn(
-                  // Set content container, so we can use container queries
                   '@container/content',
-
-                  // Subtract margins (m-2 = 0.5rem * 2 = 1rem) to show bottom border-radius
-                  'h-[calc(100svh-1rem)] overflow-hidden',
-
-                  // Flex layout for tab system
+                  'h-svh overflow-hidden',
                   'flex flex-col'
                 )}
               >
                 <AppHeader />
                 <TabBar />
-                <div className="flex-1 overflow-hidden">
+                <div className='min-h-0 flex-1 overflow-auto'>
                   <TabContent />
                 </div>
               </SidebarInset>
@@ -54,8 +49,3 @@ export function AdminLayout(): React.ReactElement {
     </SeoConfigProvider>
   )
 }
-
-
-
-
-

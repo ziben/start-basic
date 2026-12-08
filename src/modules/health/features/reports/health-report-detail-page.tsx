@@ -78,7 +78,7 @@ export function HealthReportDetailPage({ reportId }: HealthReportDetailPageProps
   }
 
   return (
-    <AppHeaderMain fixed>
+    <AppHeaderMain>
       <div className='mb-4 flex flex-wrap items-start justify-between gap-3'>
         <div>
           <Button asChild variant='ghost' size='sm' className='mb-2 -ml-2'>

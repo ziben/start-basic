@@ -9,24 +9,16 @@ type MainProps = React.HTMLAttributes<HTMLElement> & {
 export function Main({ fixed, className, fluid, ...props }: MainProps) {
   return (
     <main
+      id='content'
       data-layout={fixed ? 'fixed' : 'auto'}
       className={cn(
-        'px-4 py-6',
-
-        // If layout is fixed, make the main container flex and grow
+        'px-5 py-6 sm:px-7 lg:px-9 lg:py-7',
         fixed && 'flex grow flex-col overflow-hidden',
-
-        // If layout is not fixed, allow scrolling within this element
         !fixed && 'flex-1 overflow-auto',
-
-        // If layout is not fluid, set the max-width
-        !fluid && '@7xl/content:mx-auto @7xl/content:w-full @7xl/content:max-w-7xl',
+        !fluid && 'mx-auto w-full max-w-[1440px]',
         className
       )}
       {...props}
     />
   )
 }
-
-
-

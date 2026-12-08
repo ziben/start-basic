@@ -8,36 +8,38 @@ import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '~/modules/auth/shared/hooks/use-auth'
 import { CACHE_TIME } from '~/shared/lib/query-client'
 import { permissionsQueryKeys } from '../lib/query-keys'
-import { getUserPermissionsFn, checkPermissionFn } from '../server-fns/permissions.fn'
+import { getUserPermissionsFn } from '../server-fns/permissions.fn'
 
 /**
  * Hook: 获取用户权限列表
  */
-export function usePermissions(organizationId?: string) {
+export function usePermissions(organizationId?: string, enabled = true) {
   const { data: session } = useAuth()
   const user = session?.user
 
   return useQuery({
     queryKey: permissionsQueryKeys.list(user?.id, organizationId),
     queryFn: () => getUserPermissionsFn({ data: { organizationId } }),
-    enabled: !!user,
+    enabled: !!user && enabled,
     staleTime: CACHE_TIME.MEDIUM,
   })
 }
 
 /**
- * Hook: 检查单个权限
+ * Hook: 检查单个权限（直接复用 usePermissions 缓存，避免额外请求）
  */
 export function usePermission(permission: string, organizationId?: string) {
-  const { data: session } = useAuth()
-  const user = session?.user
+  const query = usePermissions(organizationId, Boolean(permission))
 
-  return useQuery({
-    queryKey: permissionsQueryKeys.check(user?.id, permission, organizationId),
-    queryFn: () => checkPermissionFn({ data: { permission, organizationId } }),
-    enabled: !!user && !!permission,
-    staleTime: CACHE_TIME.MEDIUM,
-  })
+  const data = useMemo(() => {
+    if (!permission || query.data === undefined) return undefined
+    return query.data.includes(permission)
+  }, [permission, query.data])
+
+  return {
+    ...query,
+    data,
+  }
 }
 
 /**
@@ -46,7 +48,7 @@ export function usePermission(permission: string, organizationId?: string) {
 export function useAnyPermission(permissions: string[], organizationId?: string) {
   const { data: userPermissions, isLoading } = usePermissions(organizationId)
 
-  const hasPermission = permissions.some(p => userPermissions?.includes(p))
+  const hasPermission = permissions.some((p) => userPermissions?.includes(p))
 
   return { hasPermission, isLoading }
 }
@@ -57,7 +59,7 @@ export function useAnyPermission(permissions: string[], organizationId?: string)
 export function useAllPermissions(permissions: string[], organizationId?: string) {
   const { data: userPermissions, isLoading } = usePermissions(organizationId)
 
-  const hasPermission = permissions.every(p => userPermissions?.includes(p))
+  const hasPermission = permissions.every((p) => userPermissions?.includes(p))
 
   return { hasPermission, isLoading }
 }
@@ -70,7 +72,7 @@ export function usePermissionsMap(permissions: string[], organizationId?: string
 
   const permissionSet = useMemo(() => new Set(userPermissions || []), [userPermissions])
   const map = useMemo(
-    () => Object.fromEntries(permissions.map(permission => [permission, permissionSet.has(permission)])),
+    () => Object.fromEntries(permissions.map((permission) => [permission, permissionSet.has(permission)])),
     [permissions, permissionSet]
   )
 

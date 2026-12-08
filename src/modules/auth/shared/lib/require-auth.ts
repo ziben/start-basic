@@ -1,9 +1,8 @@
-import { getRequestHeaders } from '@tanstack/react-start/server'
 import { ServiceError } from '~/shared/utils/service-error'
-import { auth } from './auth'
+import { getRequestSession } from './request-session'
 
 export async function requireSession() {
-  const session = await auth.api.getSession({ headers: getRequestHeaders() })
+  const session = await getRequestSession()
   if (!session?.user) throw new ServiceError('UNAUTHORIZED')
   if (session.user.banned) throw new ServiceError('FORBIDDEN', '账号已被封禁')
   return session

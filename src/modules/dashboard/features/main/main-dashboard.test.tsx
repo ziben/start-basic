@@ -24,9 +24,6 @@ vi.mock('@tanstack/react-router', () => ({
 vi.mock('@/components/layout/main', () => ({
   Main: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }))
-vi.mock('@/components/layout/top-nav', () => ({
-  TopNav: () => <nav aria-label='快捷导航' />,
-}))
 vi.mock('./components/overview', () => ({
   Overview: () => <div data-testid='overview-chart' />,
 }))

@@ -7,6 +7,7 @@ import { AppHeaderMain } from '~/components/layout/app-header-main'
 import { Button } from '~/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
 import { Input } from '~/components/ui/input'
+import { Skeleton } from '~/components/ui/skeleton'
 import { BankManager } from './components/bank-manager'
 import { Field, selectClass } from './components/fields'
 import { ImportWorkbench } from './components/import-workbench'
@@ -37,7 +38,22 @@ export function QuestionBankPage({ view }: { view: BankView }) {
   const bootstrap = useQuestionBankBootstrap()
   return (
     <AppHeaderMain>
-      {bootstrap.isPending && <p role='status'>正在加载题库…</p>}
+      {bootstrap.isPending && (
+        <div className='space-y-4' role='status' aria-label='正在加载题库'>
+          <div className='flex items-center justify-between gap-3'>
+            <div className='space-y-2'>
+              <Skeleton className='h-7 w-40' />
+              <Skeleton className='h-4 w-72' />
+            </div>
+            <Skeleton className='h-9 w-64' />
+          </div>
+          <div className='grid gap-4 md:grid-cols-2 lg:grid-cols-3'>
+            {[1, 2, 3].map((item) => (
+              <Skeleton key={item} className='h-36 rounded-[10px]' />
+            ))}
+          </div>
+        </div>
+      )}
       {bootstrap.error && (
         <div role='alert' className='space-y-3 text-destructive'>
           <p>题库加载失败：{bootstrap.error.message}</p>

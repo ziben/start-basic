@@ -59,7 +59,7 @@ describe('runtime-config store', () => {
   it('preserves existing loaded values when a forced refresh fails', async () => {
     let shouldFail = false
     const store = createRuntimeConfigStore({
-      state: { loadedAt: 0, lastFailureAt: 0, inFlightLoad: null, values: new Map(), tableUnavailableLogged: false },
+      state: { loadedAt: 0, lastFailureAt: 0, inFlightLoad: null, values: new Map(), normalized: new Map(), tableUnavailableLogged: false },
       env: {} as NodeJS.ProcessEnv,
       getDb: async () => ({
         $queryRaw: async () => {
@@ -83,7 +83,7 @@ describe('runtime-config store', () => {
     let currentTime = 1_000
     let routeValue = '"/v1"'
     const store = createRuntimeConfigStore({
-      state: { loadedAt: 0, lastFailureAt: 0, inFlightLoad: null, values: new Map(), tableUnavailableLogged: false },
+      state: { loadedAt: 0, lastFailureAt: 0, inFlightLoad: null, values: new Map(), normalized: new Map(), tableUnavailableLogged: false },
       env: {} as NodeJS.ProcessEnv,
       getDb: async () => ({
         $queryRaw: async () => [{ key: 'homeRoute_mobile', value: routeValue }] as never,

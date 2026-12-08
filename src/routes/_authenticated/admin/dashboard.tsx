@@ -25,12 +25,18 @@ import { getAdminDashboardSummaryFn } from '~/shared/server-fns/dashboard.fn'
 const AdminTrafficChart = lazy(() => import('~/modules/dashboard/features/admin/admin-traffic-chart'))
 
 export const Route = createFileRoute('/_authenticated/admin/dashboard')({
+  loader: ({ context }) =>
+    context.queryClient.ensureQueryData({
+      queryKey: dashboardQueryKeys.admin(),
+      queryFn: () => getAdminDashboardSummaryFn(),
+      staleTime: CACHE_TIME.SHORT,
+    }),
   component: AdminDashboard,
 })
 
 function DashboardSkeleton() {
   return (
-    <div className='flex flex-col gap-6 p-6'>
+    <div className='flex flex-col gap-6 px-5 py-7 sm:px-7 lg:px-10 lg:py-8'>
       <div className='flex items-center justify-between'>
         <div className='space-y-1.5'>
           <Skeleton className='h-8 w-48' />
@@ -40,12 +46,12 @@ function DashboardSkeleton() {
       </div>
       <div className='grid gap-4 md:grid-cols-2 lg:grid-cols-4'>
         {[1, 2, 3, 4].map((i) => (
-          <Skeleton key={i} className='h-32 rounded-xl' />
+          <Skeleton key={i} className='h-32 rounded-[10px]' />
         ))}
       </div>
       <div className='grid gap-4 lg:grid-cols-3'>
-        <Skeleton className='h-80 rounded-xl lg:col-span-2' />
-        <Skeleton className='h-80 rounded-xl' />
+        <Skeleton className='h-80 rounded-[10px] lg:col-span-2' />
+        <Skeleton className='h-80 rounded-[10px]' />
       </div>
     </div>
   )
@@ -67,7 +73,7 @@ function AdminDashboard() {
   }
 
   return (
-    <div className='flex flex-col gap-6 p-6'>
+    <div className='flex flex-col gap-6 px-5 py-7 sm:px-7 lg:px-10 lg:py-8'>
       <div className='flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between'>
         <div>
           <div className='flex items-center gap-3'>
@@ -114,7 +120,7 @@ function AdminDashboard() {
                 <Users className='size-4 text-muted-foreground/70' />
               </CardHeader>
               <CardContent className='space-y-1.5'>
-                <div className='font-mono text-2xl font-semibold tracking-tight'>
+                <div className='text-[28px] leading-none font-semibold tracking-[-0.02em] tabular-nums'>
                   {summary.users.total.toLocaleString('zh-CN')}
                 </div>
                 <div className='text-xs text-muted-foreground'>
@@ -131,7 +137,7 @@ function AdminDashboard() {
                 <Zap className='size-4 text-muted-foreground/70' />
               </CardHeader>
               <CardContent className='space-y-1.5'>
-                <div className='font-mono text-2xl font-semibold tracking-tight'>
+                <div className='text-[28px] leading-none font-semibold tracking-[-0.02em] tabular-nums'>
                   {summary.traffic24h.requests.toLocaleString('zh-CN')}
                 </div>
                 <div className='text-xs text-muted-foreground'>
@@ -148,7 +154,7 @@ function AdminDashboard() {
                 <Activity className='size-4 text-muted-foreground/70' />
               </CardHeader>
               <CardContent className='space-y-1.5'>
-                <div className='font-mono text-2xl font-semibold tracking-tight'>
+                <div className='text-[28px] leading-none font-semibold tracking-[-0.02em] tabular-nums'>
                   {summary.traffic24h.avgLatencyMs} ms
                 </div>
                 <div className='text-xs text-muted-foreground'>
@@ -165,7 +171,7 @@ function AdminDashboard() {
                 <Server className='size-4 text-muted-foreground/70' />
               </CardHeader>
               <CardContent className='space-y-1.5'>
-                <div className='font-mono text-2xl font-semibold tracking-tight'>
+                <div className='text-[28px] leading-none font-semibold tracking-[-0.02em] tabular-nums'>
                   {formatYuan(summary.business.paidAmountFen)}
                 </div>
                 <div className='text-xs text-muted-foreground'>
@@ -217,7 +223,7 @@ function AdminDashboard() {
                   summary.recentLogs.map((log) => (
                     <div
                       key={log.id}
-                      className='flex items-start gap-3 rounded-lg border border-border/50 bg-muted/20 p-2.5 transition-colors hover:bg-muted/40 dark:border-white/5 dark:bg-zinc-900/30 dark:hover:bg-zinc-900/60'
+                      className='flex items-start gap-3 rounded-lg border border-border/60 bg-muted/30 p-2.5 transition-colors hover:bg-muted/50'
                     >
                       <div className='mt-1 shrink-0'>
                         <span
@@ -255,9 +261,9 @@ function AdminDashboard() {
         <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
           <Link
             to='/admin/users'
-            className='group flex items-center gap-3.5 rounded-xl border border-border/80 bg-card p-4 shadow-xs transition-all duration-150 hover:border-foreground/30 hover:shadow-sm dark:border-white/[0.08] dark:hover:border-white/20'
+            className='group flex items-center gap-3.5 rounded-[10px] border border-border bg-card p-4 transition-colors duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:border-primary/40 hover:bg-sidebar focus-visible:ring-3 focus-visible:ring-ring/15 focus-visible:outline-none'
           >
-            <div className='flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-muted/50 text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground dark:border-white/10 dark:bg-zinc-900'>
+            <div className='flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-muted/50 text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground'>
               <Users className='size-4' />
             </div>
             <div className='min-w-0 flex-1'>
@@ -268,9 +274,9 @@ function AdminDashboard() {
 
           <Link
             to='/admin/rbac/roles'
-            className='group flex items-center gap-3.5 rounded-xl border border-border/80 bg-card p-4 shadow-xs transition-all duration-150 hover:border-foreground/30 hover:shadow-sm dark:border-white/[0.08] dark:hover:border-white/20'
+            className='group flex items-center gap-3.5 rounded-[10px] border border-border bg-card p-4 transition-colors duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:border-primary/40 hover:bg-sidebar focus-visible:ring-3 focus-visible:ring-ring/15 focus-visible:outline-none'
           >
-            <div className='flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-muted/50 text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground dark:border-white/10 dark:bg-zinc-900'>
+            <div className='flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-muted/50 text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground'>
               <KeyRound className='size-4' />
             </div>
             <div className='min-w-0 flex-1'>
@@ -281,9 +287,9 @@ function AdminDashboard() {
 
           <Link
             to='/admin/system-config'
-            className='group flex items-center gap-3.5 rounded-xl border border-border/80 bg-card p-4 shadow-xs transition-all duration-150 hover:border-foreground/30 hover:shadow-sm dark:border-white/[0.08] dark:hover:border-white/20'
+            className='group flex items-center gap-3.5 rounded-[10px] border border-border bg-card p-4 transition-colors duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:border-primary/40 hover:bg-sidebar focus-visible:ring-3 focus-visible:ring-ring/15 focus-visible:outline-none'
           >
-            <div className='flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-muted/50 text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground dark:border-white/10 dark:bg-zinc-900'>
+            <div className='flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-muted/50 text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground'>
               <Settings className='size-4' />
             </div>
             <div className='min-w-0 flex-1'>
@@ -294,9 +300,9 @@ function AdminDashboard() {
 
           <Link
             to='/admin/payment/orders'
-            className='group flex items-center gap-3.5 rounded-xl border border-border/80 bg-card p-4 shadow-xs transition-all duration-150 hover:border-foreground/30 hover:shadow-sm dark:border-white/[0.08] dark:hover:border-white/20'
+            className='group flex items-center gap-3.5 rounded-[10px] border border-border bg-card p-4 transition-colors duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:border-primary/40 hover:bg-sidebar focus-visible:ring-3 focus-visible:ring-ring/15 focus-visible:outline-none'
           >
-            <div className='flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-muted/50 text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground dark:border-white/10 dark:bg-zinc-900'>
+            <div className='flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-muted/50 text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground'>
               <CreditCard className='size-4' />
             </div>
             <div className='min-w-0 flex-1'>

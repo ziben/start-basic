@@ -1,9 +1,10 @@
-import type { ElementType } from 'react'
 import prisma from '@/shared/lib/db'
 import { createAdminSidebarData, createSidebarData } from '~/components/layout/data/sidebar-data'
 import type { SidebarData, NavGroup as NavGroupType, NavItem, NavCollapsible, NavLink } from '~/components/layout/types'
+import type { AuthSessionUser } from '~/modules/auth/shared/lib/request-session'
 import { filterNavGroupsByModuleFlags } from '~/modules/module-flags'
 import { mergeRequiredAdminGroups } from './required-groups'
+import { serializeIcon, serializeNavItems } from './sidebar-data-loader'
 
 type SidebarScope = 'APP' | 'ADMIN'
 
@@ -21,10 +22,6 @@ type DbNavGroup = {
   navItems?: DbNavItem[]
 }
 
-type SerializableNavItem = NavItem & {
-  icon?: string | ElementType
-}
-
 function isNavLink(item: NavItem): item is NavLink {
   return 'url' in item
 }
@@ -34,84 +31,74 @@ function hasAdminUrl(item: NavItem): boolean {
   return item.items?.some(hasAdminUrl) ?? false
 }
 
-function serializeIcon(val: unknown): string {
-  if (!val) return ''
-  if (typeof val === 'string') return val
-  if (typeof val === 'function') {
-    const fn = val as { displayName?: string; name?: string }
-    return fn.displayName || fn.name || ''
-  }
-  if (val && typeof val === 'object' && ('displayName' in val || 'name' in val)) {
-    const obj = val as { displayName?: string; name?: string }
-    return obj.displayName || obj.name || ''
-  }
-  return String(val || '')
-}
-
-function serializeNavItems(items: NavItem[]): NavItem[] {
-  return (items || []).map((item) => {
-    const serializable = item as SerializableNavItem
-    const base = {
-      ...item,
-      icon: serializeIcon(serializable.icon),
-    }
-
-    if ('items' in item && item.items) {
-      return {
-        ...base,
-        items: serializeNavItems(item.items),
-      } as NavCollapsible
-    }
-
-    return base as NavLink
-  })
-}
-
 // 从数据库获取侧边栏数据并转换为前端需要的格式
 export async function getSidebarData(
   userId?: string,
   role?: string,
-  scope: SidebarScope = 'APP'
+  scope: SidebarScope = 'APP',
+  sessionUser?: AuthSessionUser | null
 ): Promise<SidebarData> {
   try {
-    // 获取菜单组
-    const navGroups = await prisma.navGroup.findMany({
-      where: { scope },
-      orderBy: { orderIndex: 'asc' },
-      include: {
-        navItems: {
-          where: { parentId: null }, // 只获取顶级导航项
-          orderBy: { orderIndex: 'asc' },
-          include: {
-            children: {
-              orderBy: { orderIndex: 'asc' },
-              include: {
-                children: {
-                  orderBy: { orderIndex: 'asc' },
+    const needUserLookup = Boolean(userId && !sessionUser)
+
+    // 并发获取菜单组、组织列表及（仅当未透传 sessionUser 时的）用户信息
+    const [navGroups, organizations, dbUser] = await Promise.all([
+      prisma.navGroup.findMany({
+        where: { scope },
+        orderBy: { orderIndex: 'asc' },
+        include: {
+          navItems: {
+            where: { parentId: null }, // 只获取顶级导航项
+            orderBy: { orderIndex: 'asc' },
+            include: {
+              children: {
+                orderBy: { orderIndex: 'asc' },
+                include: {
+                  children: {
+                    orderBy: { orderIndex: 'asc' },
+                  },
                 },
               },
             },
           },
+          roleNavGroups: true,
+          userRoleNavGroups: userId
+            ? {
+                where: { userId },
+              }
+            : undefined,
         },
-        roleNavGroups: true,
-        userRoleNavGroups: userId
-          ? {
-              where: { userId },
-            }
-          : undefined,
-      },
-    })
+      }),
+      userId
+        ? prisma.organization.findMany({
+            where: {
+              members: {
+                some: { userId },
+              },
+            },
+            select: {
+              name: true,
+              logo: true,
+              slug: true,
+            },
+            take: 10,
+          })
+        : Promise.resolve([]),
+      needUserLookup
+        ? prisma.user.findUnique({
+            where: { id: userId },
+            select: {
+              id: true,
+              role: true,
+              name: true,
+              email: true,
+              image: true,
+            },
+          })
+        : Promise.resolve(null),
+    ])
 
-    // 获取当前用户的完整信息
-    const currentUser = userId
-      ? await prisma.user.findUnique({
-          where: { id: userId },
-          select: {
-            id: true,
-            role: true,
-          },
-        })
-      : null
+    const currentUser = sessionUser ?? dbUser
 
     // 如果有角色或用户ID限制，过滤可见的菜单组
     const filteredNavGroups = navGroups.filter((group) => {
@@ -141,29 +128,9 @@ export async function getSidebarData(
     // 转换为前端需要的格式
     const adaptedGroups = mapNavGroupsToFrontend(filteredNavGroups)
 
-    // 获取用户数据
-    const user = userId
-      ? await prisma.user.findUnique({
-          where: { id: userId },
-          select: { name: true, email: true, image: true },
-        })
-      : null
-
     // 创建空的侧边栏数据
     const t = (key: string): string => key // 占位翻译函数
     const defaultData = scope === 'ADMIN' ? createAdminSidebarData(t) : createSidebarData(t)
-
-    // 获取动态 Teams (Organizations)
-    const organizations = userId
-      ? await prisma.organization.findMany({
-          where: {
-            members: {
-              some: { userId },
-            },
-          },
-          take: 10,
-        })
-      : []
 
     const serializedTeams =
       organizations.length > 0
@@ -186,7 +153,7 @@ export async function getSidebarData(
       .map((group): NavGroupType => {
         return {
           ...group,
-          items: serializeNavItems(group.items || []),
+          items: serializeNavItems(group.items || []) as NavItem[],
         }
       })
 
@@ -197,11 +164,11 @@ export async function getSidebarData(
 
     // 返回结果（前端会根据字符串标识再用 iconResolver 解析回组件）
     return {
-      user: user
+      user: currentUser
         ? {
-            name: user.name,
-            email: user.email,
-            avatar: user.image || '/avatars/shadcn.jpg',
+            name: currentUser.name,
+            email: currentUser.email,
+            avatar: currentUser.image || '/avatars/shadcn.jpg',
           }
         : defaultData.user,
       teams: serializedTeams,

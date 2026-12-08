@@ -13,11 +13,11 @@ interface DataScopeSelectorProps {
 }
 
 const dataScopeOptions = [
-    { value: 'ALL', label: '全部数据', description: '可访问所有数据', color: 'bg-red-100 text-red-800' },
-    { value: 'ORG', label: '本组织', description: '仅本组织数据', color: 'bg-blue-100 text-blue-800' },
-    { value: 'DEPT', label: '本部门', description: '仅本部门数据', color: 'bg-green-100 text-green-800' },
-    { value: 'DEPT_AND_SUB', label: '本部门及子部门', description: '本部门及其子部门数据', color: 'bg-yellow-100 text-yellow-800' },
-    { value: 'SELF', label: '仅自己', description: '仅自己的数据', color: 'bg-gray-100 text-gray-800' },
+    { value: 'ALL', label: '全部数据', description: '可访问所有数据', color: 'border-destructive/25 bg-destructive/10 text-destructive' },
+    { value: 'ORG', label: '本组织', description: '仅本组织数据', color: 'border-primary/25 bg-primary/10 text-primary' },
+    { value: 'DEPT', label: '本部门', description: '仅本部门数据', color: 'border-[#25764a]/25 bg-[#25764a]/10 text-[#25764a] dark:text-[#5fc48a]' },
+    { value: 'DEPT_AND_SUB', label: '本部门及子部门', description: '本部门及其子部门数据', color: 'border-chart-2/30 bg-chart-2/15 text-[#9a5f12] dark:text-chart-2' },
+    { value: 'SELF', label: '仅自己', description: '仅自己的数据', color: 'border-border bg-muted text-muted-foreground' },
 ]
 
 export function DataScopeSelector({

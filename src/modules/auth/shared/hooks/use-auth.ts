@@ -1,25 +1,22 @@
 import { useQuery } from '@tanstack/react-query'
-import { authQueryKeys } from '~/shared/lib/query-keys'
-import { authClient } from '@/modules/auth/shared/lib/auth-client'
 import { CACHE_TIME } from '~/shared/lib/query-client'
+import { userQueryKeys } from '~/shared/lib/query-keys'
+import { getCurrentUserFn } from '~/shared/server-fns/auth.fn'
 
+/**
+ * Reuses the root route's `userQueryKeys.current` React Query cache
+ * instead of firing a duplicate `/api/auth/get-session` waterfall.
+ */
 export function useAuth() {
-  return useQuery({
-    queryKey: authQueryKeys.session,
-    queryFn: async () => {
-      try {
-        const sessionResponse = await authClient.getSession()
-        if (sessionResponse?.data?.user) {
-          return sessionResponse.data
-        }
-        return null
-      } catch {
-        return null
-      }
-    },
+  const query = useQuery({
+    queryKey: userQueryKeys.current,
+    queryFn: ({ signal }) => getCurrentUserFn({ signal }),
     staleTime: CACHE_TIME.MEDIUM,
-    gcTime: 10 * 60 * 1000, // 会话缓存保留时间短于普通查询
+    gcTime: 10 * 60 * 1000,
   })
+
+  return {
+    ...query,
+    data: query.data ? { user: query.data } : null,
+  }
 }
-
-

@@ -240,7 +240,7 @@ export function useAdminUsersColumns(): ColumnDef<AdminUser>[] {
         enableSorting: false,
         enableHiding: false,
         enableResizing: false,
-        meta: { className: 'sticky end-0 bg-background/95 backdrop-blur-xs border-s border-border/60 text-end' },
+        meta: { className: 'md:sticky end-0 bg-background/95 backdrop-blur-xs md:border-s border-border/60 text-end' },
       },
     ],
     [t]

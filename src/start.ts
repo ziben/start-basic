@@ -2,12 +2,13 @@
 import { createStart } from '@tanstack/react-start'
 import { metricsMiddleware } from './infrastructure/observability/request-middleware'
 import { logMiddleware } from './modules/admin/shared/hooks/loggingMiddleware'
-import { authMiddleware } from './modules/auth/shared/lib/auth-guard'
 import { serverErrorMiddleware } from './shared/server-fns/error-middleware'
+
+const enableTimingLog = import.meta.env.DEV || import.meta.env.VITE_ENABLE_CLIENT_TIMING_LOG === 'true'
 
 export const startInstance = createStart(() => {
   return {
-    requestMiddleware: [metricsMiddleware, authMiddleware],
-    functionMiddleware: [serverErrorMiddleware, logMiddleware],
+    requestMiddleware: [metricsMiddleware],
+    functionMiddleware: enableTimingLog ? [serverErrorMiddleware, logMiddleware] : [serverErrorMiddleware],
   }
 })

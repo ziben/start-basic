@@ -215,7 +215,7 @@ export function RoleMutateDialog() {
                     <FormLabel>{t('admin.role.form.scope')}</FormLabel>
                     <Select
                       onValueChange={field.onChange}
-                      defaultValue={field.value}
+                      value={field.value}
                       disabled={isEdit}
                     >
                       <FormControl>

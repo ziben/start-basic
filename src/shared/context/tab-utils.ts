@@ -29,6 +29,7 @@ export function dedupeTabs(tabs: Tab[]): Tab[] {
 
 export function getTitleForPath(path: string): string {
   const titleMap: Record<string, string> = {
+    '/dashboard': '控制台',
     '/admin/dashboard': '系统概览',
     '/admin/modules': '模块诊断',
     '/admin/users': '用户管理',
@@ -43,18 +44,25 @@ export function getTitleForPath(path: string): string {
     '/admin/organizations': '组织列表',
     '/admin/members': '组织成员',
     '/admin/department': '部门管理',
+    '/admin/invitations': '组织邀请',
     '/admin/account': '账号管理',
     '/admin/session': '会话管理',
+    '/admin/verification': '认证记录',
     '/admin/rolenavgroup': '角色菜单配置',
+    '/admin/userrolenavgroup': '用户菜单配置',
     '/admin/payment/orders': '支付订单',
     '/health/reports': '体检报告',
+    '/health/reports/new': '新建体检识别',
     '/health/persons': '人员档案',
-    '/health/compare': '跨期比较',
+    '/health/compare': '跨期与趋势',
     '/question-bank': '题库与组卷',
+    '/help-center': '帮助中心',
   }
 
   if (titleMap[path]) return titleMap[path]
   if (path.startsWith('/question-bank/papers/')) return '试卷编辑'
+  if (path.startsWith('/health/reports/')) return '体检报告详情'
+  if (path.startsWith('/health/persons/')) return '人员健康档案'
 
   const segments = path.split('/').filter(Boolean)
   const lastSegment = segments.at(-1)
@@ -76,7 +84,7 @@ export function getTitleForPath(path: string): string {
     }
 
     if (segmentMap[lastSegment.toLowerCase()]) {
-      return segmentMap[lastSegment.toLowerCase()]
+      return segmentMap[lastSegment.toLowerCase()]!
     }
 
     return lastSegment.charAt(0).toUpperCase() + lastSegment.slice(1)

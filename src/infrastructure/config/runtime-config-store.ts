@@ -13,6 +13,8 @@ type RuntimeConfigState = {
   lastFailureAt?: number
   inFlightLoad?: Promise<void> | null
   values: Map<string, unknown>
+  normalized: Map<string, unknown>
+  defaults?: RuntimeConfigShape
   tableUnavailableLogged: boolean
 }
 
@@ -49,6 +51,7 @@ function getGlobalState(): RuntimeConfigState {
     lastFailureAt: 0,
     inFlightLoad: null,
     values: new Map<string, unknown>(),
+    normalized: new Map<string, unknown>(),
     tableUnavailableLogged: false,
   }
   return globalForRuntimeConfig.__runtimeConfig
@@ -63,7 +66,7 @@ function parseDbValue(raw: string): unknown {
 }
 
 async function getDefaultDb(): Promise<RuntimeConfigDb> {
-  const db = await import('~/shared/lib/db')
+  const db = await import('../db/prisma-client')
   return db.getDb()
 }
 
@@ -73,6 +76,22 @@ export function createRuntimeConfigStore(options: RuntimeConfigStoreOptions = {}
   const getDb = options.getDb ?? getDefaultDb
   const now = options.now ?? Date.now
   const warn = options.warn ?? console.warn
+
+  const getDefaults = (): RuntimeConfigShape => {
+    if (!state.defaults || options.env) {
+      state.defaults = buildRuntimeConfigDefaults(env)
+    }
+    return state.defaults
+  }
+
+  const populateNormalizedCache = (defaults: RuntimeConfigShape, rawValues: Map<string, unknown>) => {
+    const nextNormalized = new Map<string, unknown>()
+    for (const key of Object.keys(defaults) as RuntimeConfigKey[]) {
+      const raw = rawValues.has(key) ? rawValues.get(key) : defaults[key]
+      nextNormalized.set(key, normalizeRuntimeConfigValue(key, raw, defaults))
+    }
+    state.normalized = nextNormalized
+  }
 
   const store: RuntimeConfigStore = {
     async load(loadOptions?: { force?: boolean }): Promise<void> {
@@ -93,6 +112,7 @@ export function createRuntimeConfigStore(options: RuntimeConfigStoreOptions = {}
 
       const executeLoad = async () => {
         const defaults = buildRuntimeConfigDefaults(env)
+        state.defaults = defaults
         const nextValues = new Map<string, unknown>(Object.entries(defaults))
 
         try {
@@ -108,12 +128,14 @@ export function createRuntimeConfigStore(options: RuntimeConfigStoreOptions = {}
             nextValues.set(row.key, parseDbValue(row.value))
           }
           state.values = nextValues
+          populateNormalizedCache(defaults, nextValues)
           state.loadedAt = now()
           state.lastFailureAt = 0
         } catch (error) {
           state.lastFailureAt = now()
           if (state.loadedAt === 0 && state.values.size === 0) {
             state.values = nextValues
+            populateNormalizedCache(defaults, nextValues)
           }
           if (!state.tableUnavailableLogged) {
             state.tableUnavailableLogged = true
@@ -134,9 +156,15 @@ export function createRuntimeConfigStore(options: RuntimeConfigStoreOptions = {}
         void store.load()
       }
 
-      const defaults = buildRuntimeConfigDefaults(env)
+      if (state.normalized?.has(key)) {
+        return state.normalized.get(key) as RuntimeConfigShape[K]
+      }
+
+      const defaults = getDefaults()
       const raw = state.values.has(key) ? state.values.get(key) : defaults[key]
-      return normalizeRuntimeConfigValue(key, raw, defaults)
+      const normalized = normalizeRuntimeConfigValue(key, raw, defaults)
+      state.normalized?.set(key, normalized)
+      return normalized
     },
 
     async refresh(): Promise<{ refreshedAt: number }> {

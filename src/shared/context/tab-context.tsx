@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useCallback, useEffect, useMemo } from 'react'
+import React, { createContext, useContext, useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useNavigate, useLocation } from '@tanstack/react-router'
+import { toast } from 'sonner'
 import type { Tab, TabStateContextValue, TabActionContextValue, TabScope } from '@/shared/types/tab-types'
 import { MAX_TABS } from '@/shared/types/tab-types'
 import { dedupeTabs, getTabScope, getTitleForPath, normalizeTabPath } from './tab-utils'
@@ -9,17 +10,8 @@ const TabActionContext = createContext<TabActionContextValue | undefined>(undefi
 
 const STORAGE_KEY = 'admin-tabs'
 
-export function TabProvider({ children }: { children: React.ReactNode }): React.ReactElement {
-  const navigate = useNavigate()
-  const location = useLocation()
-  type NavigateTo = Parameters<typeof navigate>[0]['to']
-
-  // 根据 URL 自动计算当前的 Scope
-  const currentScope = useMemo((): TabScope => {
-    return getTabScope(location.pathname)
-  }, [location.pathname])
-
-  const getDefaultTabs = (): Tab[] => [
+function getDefaultTabs(): Tab[] {
+  return [
     {
       id: 'tab-dashboard-app',
       title: '控制台',
@@ -41,23 +33,52 @@ export function TabProvider({ children }: { children: React.ReactNode }): React.
       icon: undefined,
     },
   ]
+}
 
-  // SSR 期间只用默认值，避免 localStorage 导致 hydration mismatch
+export function TabProvider({ children }: { children: React.ReactNode }): React.ReactElement {
+  const navigate = useNavigate()
+  const location = useLocation()
+  type NavigateTo = Parameters<typeof navigate>[0]['to']
+
+  const currentScope = useMemo((): TabScope => {
+    return getTabScope(location.pathname)
+  }, [location.pathname])
+
   const [tabs, setTabs] = useState<Tab[]>(() => getDefaultTabs())
+  const isHydratedRef = useRef(false)
+  const tabsRef = useRef(tabs)
+  const pathnameRef = useRef(location.pathname)
+  const scopeRef = useRef(currentScope)
 
-  // 过滤出当前 Scope 下的 tabs
+  useEffect(() => {
+    tabsRef.current = tabs
+    pathnameRef.current = location.pathname
+    scopeRef.current = currentScope
+  }, [tabs, location.pathname, currentScope])
+
   const scopedTabs = useMemo(() => {
     return tabs.filter((t) => t.scope === currentScope)
   }, [tabs, currentScope])
 
-  // 打开新标签页或激活已存在的标签页
+  const activeTabId = useMemo(() => {
+    const normalizedPath = normalizeTabPath(location.pathname)
+    const matchingTab = scopedTabs.find((tab) => tab.path === normalizedPath)
+    return matchingTab ? matchingTab.id : null
+  }, [scopedTabs, location.pathname])
+
   const openTab = useCallback(
-    (path: string | undefined, title: string, icon?: React.ElementType | string): boolean => {
+    (
+      path: string | undefined,
+      title: string,
+      icon?: React.ElementType | string,
+      options?: { skipNavigate?: boolean }
+    ): boolean => {
       if (!path) return false
 
       const normalizedPath = normalizeTabPath(path)
       const targetScope = getTabScope(normalizedPath)
-      const existingTab = tabs.find((tab) => tab.path === normalizedPath && tab.scope === targetScope)
+      const currentTabs = tabsRef.current
+      const existingTab = currentTabs.find((tab) => tab.path === normalizedPath && tab.scope === targetScope)
 
       if (existingTab) {
         if (existingTab.title !== title || existingTab.icon !== icon) {
@@ -69,63 +90,57 @@ export function TabProvider({ children }: { children: React.ReactNode }): React.
             )
           )
         }
-        if (normalizeTabPath(location.pathname) !== normalizedPath) {
-          navigate({ to: normalizedPath as NavigateTo })
+        if (!options?.skipNavigate && normalizeTabPath(pathnameRef.current) !== normalizedPath) {
+          void navigate({ to: normalizedPath as NavigateTo })
         }
         return true
       }
 
-      if (tabs.length >= MAX_TABS) {
-        console.warn(`已达到最大标签页数量限制 (${MAX_TABS})`)
-        return false
+      const targetScopedTabs = currentTabs.filter((tab) => tab.scope === targetScope)
+      let evictedTab: Tab | undefined
+      if (targetScopedTabs.length >= MAX_TABS) {
+        const currentNormalized = normalizeTabPath(pathnameRef.current)
+        evictedTab = targetScopedTabs.find((tab) => tab.closable !== false && tab.path !== currentNormalized)
+        if (!evictedTab) {
+          toast.warning(`已达到最大标签页数量限制 (${MAX_TABS})`)
+          return false
+        }
       }
 
       const newTab: Tab = {
-        id: `tab-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        id: `tab-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`,
         title,
         path: normalizedPath,
         icon,
-        order: tabs.length,
+        order: currentTabs.length,
         closable: true,
         sortable: true,
         scope: targetScope,
       }
 
       setTabs((prev) => {
-        if (prev.some((tab) => tab.path === normalizedPath && tab.scope === targetScope)) {
-          return dedupeTabs(prev)
+        const filtered = evictedTab ? prev.filter((tab) => tab.id !== evictedTab.id) : prev
+        if (filtered.some((tab) => tab.path === normalizedPath && tab.scope === targetScope)) {
+          return dedupeTabs(filtered)
         }
-        return dedupeTabs([...prev, newTab])
+        return dedupeTabs([...filtered, newTab])
       })
-      if (normalizeTabPath(location.pathname) !== normalizedPath) {
-        navigate({ to: normalizedPath as NavigateTo })
+
+      if (evictedTab) {
+        toast.info(`标签页已达上限，已自动关闭「${evictedTab.title}」`)
+      }
+
+      if (!options?.skipNavigate && normalizeTabPath(pathnameRef.current) !== normalizedPath) {
+        void navigate({ to: normalizedPath as NavigateTo })
       }
       return true
     },
-    [tabs, navigate, location.pathname]
+    [navigate]
   )
 
-  const activeTabId = useMemo(() => {
-    // 1. 处理 /admin 首页路径，映射到 dashboard
-    const normalizedPath = location.pathname === '/admin' ? '/admin/dashboard' : location.pathname
-
-    // 2. 优先根据当前路径匹配已有的 Tab（考虑 scope）
-    let matchingTab = scopedTabs.find((tab) => tab.path === normalizedPath)
-
-    // 3. 如果没有精确匹配，尝试匹配父级路径（针对设置页等嵌套页面）
-    if (!matchingTab && normalizedPath.startsWith('/settings/')) {
-      matchingTab = scopedTabs.find((tab) => tab.path === '/settings')
-    }
-
-    if (matchingTab) return matchingTab.id
-    return null
-  }, [scopedTabs, location.pathname])
-
-  // 自动打开标签页逻辑
+  // 自动同步当前路由对应的标签页
   useEffect(() => {
     const path = normalizeTabPath(location.pathname)
-
-    // 只处理对应的 Scope
     const targetScope = getTabScope(path)
     if (targetScope !== currentScope) return
 
@@ -139,60 +154,46 @@ export function TabProvider({ children }: { children: React.ReactNode }): React.
           dedupeTabs(prev.map((tab) => (tab.path === path && tab.scope === targetScope ? { ...tab, title } : tab)))
         )
       })
-
       return () => cancelAnimationFrame(frame)
     }
 
     const frame = requestAnimationFrame(() => {
-      openTab(path, title)
+      openTab(path, title, undefined, { skipNavigate: true })
     })
-
     return () => cancelAnimationFrame(frame)
   }, [location.pathname, tabs, openTab, currentScope])
 
-  // 客户端从 localStorage 恢复 tabs
+  // 客户端从 localStorage 恢复 tabs（避免 SSR hydration mismatch）
   useEffect(() => {
     let frame: number | null = null
 
     try {
       const stored = localStorage.getItem(STORAGE_KEY)
-      if (!stored) return
+      if (!stored) {
+        isHydratedRef.current = true
+        return
+      }
 
       const parsed = JSON.parse(stored) as Tab[]
-      const restored = parsed.map((tab) => ({ ...tab, icon: undefined }))
-      const merged = [...restored]
+      const restored: Tab[] = parsed.map((tab) => ({ ...tab, icon: undefined }))
+      const merged: Tab[] = [...restored]
 
-      // 确保 APP Dashboard 始终存在
       if (!merged.find((t) => t.path === '/dashboard' && t.scope === 'APP')) {
-        merged.push({
-          id: 'tab-dashboard-app',
-          title: '控制台',
-          path: '/dashboard',
-          order: -1,
-          closable: false,
-          sortable: false,
-          scope: 'APP',
-          icon: undefined,
-        })
+        merged.push(getDefaultTabs()[0]!)
       }
-
-      // 确保 ADMIN Dashboard 始终存在
       if (!merged.find((t) => t.path === '/admin/dashboard' && t.scope === 'ADMIN')) {
-        merged.push({
-          id: 'tab-dashboard-admin',
-          title: '系统概览',
-          path: '/admin/dashboard',
-          order: -1,
-          closable: false,
-          sortable: false,
-          scope: 'ADMIN',
-          icon: undefined,
-        })
+        merged.push(getDefaultTabs()[1]!)
       }
 
-      frame = requestAnimationFrame(() => setTabs(dedupeTabs(merged)))
+      frame = requestAnimationFrame(() => {
+        setTabs(dedupeTabs(merged))
+        isHydratedRef.current = true
+      })
     } catch {
-      frame = requestAnimationFrame(() => setTabs(getDefaultTabs()))
+      frame = requestAnimationFrame(() => {
+        setTabs(getDefaultTabs())
+        isHydratedRef.current = true
+      })
     }
 
     return () => {
@@ -200,10 +201,10 @@ export function TabProvider({ children }: { children: React.ReactNode }): React.
     }
   }, [])
 
-  // 持久化 tabs 到 localStorage
+  // 持久化 tabs 到 localStorage（仅在客户端恢复完成后写入）
   useEffect(() => {
+    if (!isHydratedRef.current) return
     try {
-      // 移除 icon 属性再保存，因为 React 组件无法序列化
       const tabsToSave = tabs.map(({ icon: _icon, ...rest }) => rest)
       localStorage.setItem(STORAGE_KEY, JSON.stringify(tabsToSave))
     } catch (error) {
@@ -211,92 +212,125 @@ export function TabProvider({ children }: { children: React.ReactNode }): React.
     }
   }, [tabs])
 
-  // 关闭标签页
   const closeTab = useCallback(
     (tabId: string) => {
-      const tabIndex = tabs.findIndex((tab) => tab.id === tabId)
+      const currentTabs = tabsRef.current
+      const tabIndex = currentTabs.findIndex((tab) => tab.id === tabId)
       if (tabIndex === -1) return
 
-      // 不可关闭的标签页直接返回
-      if (tabs[tabIndex].closable === false) return
+      const closedTab = currentTabs[tabIndex]!
+      if (closedTab.closable === false) return
 
-      const newTabs = tabs.filter((tab) => tab.id !== tabId)
+      const newTabs = currentTabs.filter((tab) => tab.id !== tabId)
       setTabs(newTabs)
 
-      // 如果关闭的是当前激活的标签页
-      const closedTab = tabs[tabIndex]
-      if (location.pathname === closedTab.path) {
-        // 过滤出当前作用域下的新标签列表
-        const currentScopedNewTabs = newTabs.filter((t) => t.scope === currentScope)
-        if (currentScopedNewTabs.length > 0) {
-          // 找到原本位置相邻的标签
-          const scopedTabIndex = scopedTabs.findIndex((t) => t.id === tabId)
-          const nextTab = currentScopedNewTabs[scopedTabIndex] || currentScopedNewTabs[scopedTabIndex - 1]
+      if (normalizeTabPath(pathnameRef.current) === closedTab.path) {
+        const scope = closedTab.scope
+        const prevScopedTabs = currentTabs.filter((t) => t.scope === scope)
+        const nextScopedTabs = newTabs.filter((t) => t.scope === scope)
+        if (nextScopedTabs.length > 0) {
+          const scopedTabIndex = prevScopedTabs.findIndex((t) => t.id === tabId)
+          const nextTab = nextScopedTabs[scopedTabIndex] || nextScopedTabs[scopedTabIndex - 1] || nextScopedTabs[0]
           if (nextTab) {
-            navigate({ to: nextTab.path as NavigateTo })
+            void navigate({ to: nextTab.path as NavigateTo })
           }
         }
       }
     },
-    [tabs, currentScope, scopedTabs, navigate, location.pathname]
+    [navigate]
   )
 
-  // 激活标签页
   const activateTab = useCallback(
     (tabId: string) => {
-      const tab = tabs.find((t) => t.id === tabId)
-      if (tab && location.pathname !== tab.path) {
-        navigate({ to: tab.path as NavigateTo })
+      const tab = tabsRef.current.find((t) => t.id === tabId)
+      if (tab && normalizeTabPath(pathnameRef.current) !== tab.path) {
+        void navigate({ to: tab.path as NavigateTo })
       }
     },
-    [tabs, navigate, location.pathname]
+    [navigate]
   )
 
-  // 关闭其他标签页
   const closeOtherTabs = useCallback(
     (tabId: string) => {
-      const protectedTabs = tabs.filter((t) => t.closable === false || t.id === tabId)
-      setTabs(protectedTabs.map((t, index) => ({ ...t, order: index })))
-    },
-    [tabs]
-  )
+      const currentTabs = tabsRef.current
+      const targetTab = currentTabs.find((t) => t.id === tabId)
+      if (!targetTab) return
+      const targetScope = targetTab.scope
 
-  // 关闭右侧标签页
-  const closeTabsToRight = useCallback(
-    (tabId: string) => {
-      const tabIndex = tabs.findIndex((tab) => tab.id === tabId)
-      if (tabIndex !== -1) {
-        const protectedTabs = tabs.filter((t, index) => t.closable === false || index <= tabIndex)
-        setTabs(protectedTabs)
+      const nextTabs = currentTabs.filter(
+        (t) => t.scope !== targetScope || t.closable === false || t.id === tabId
+      )
+      setTabs(
+        nextTabs.map((t, index) => (t.closable === false ? { ...t, order: -1 } : { ...t, order: index }))
+      )
+
+      const currentNormalized = normalizeTabPath(pathnameRef.current)
+      if (!nextTabs.some((t) => t.scope === targetScope && t.path === currentNormalized)) {
+        void navigate({ to: targetTab.path as NavigateTo })
       }
     },
-    [tabs]
+    [navigate]
   )
 
-  // 关闭所有标签页
-  const closeAllTabs = useCallback(() => {
-    const protectedTabs = tabs.filter((t) => t.closable === false)
-    setTabs(protectedTabs)
-    const currentScopedDashboard = protectedTabs.find((t) => t.scope === currentScope && t.order === -1)
-    if (currentScopedDashboard) {
-      navigate({ to: currentScopedDashboard.path as NavigateTo })
-    }
-  }, [tabs, navigate, currentScope])
+  const closeTabsToRight = useCallback(
+    (tabId: string) => {
+      const currentTabs = tabsRef.current
+      const targetTab = currentTabs.find((t) => t.id === tabId)
+      if (!targetTab) return
+      const targetScope = targetTab.scope
+      const currentScoped = currentTabs.filter((t) => t.scope === targetScope)
+      const scopedIndex = currentScoped.findIndex((t) => t.id === tabId)
+      if (scopedIndex === -1) return
 
-  // 重新排序标签页（用于拖拽）
+      const idsToClose = new Set(
+        currentScoped.slice(scopedIndex + 1).filter((t) => t.closable !== false).map((t) => t.id)
+      )
+      if (idsToClose.size === 0) return
+
+      const nextTabs = currentTabs.filter((t) => !idsToClose.has(t.id))
+      setTabs(nextTabs)
+
+      const currentNormalized = normalizeTabPath(pathnameRef.current)
+      if (!nextTabs.some((t) => t.scope === targetScope && t.path === currentNormalized)) {
+        void navigate({ to: targetTab.path as NavigateTo })
+      }
+    },
+    [navigate]
+  )
+
+  const closeAllTabs = useCallback(() => {
+    const scope = scopeRef.current
+    const currentTabs = tabsRef.current
+    const nextTabs = currentTabs.filter((t) => t.scope !== scope || t.closable === false)
+    setTabs(nextTabs)
+    const currentScopedDashboard = nextTabs.find((t) => t.scope === scope && t.closable === false)
+    if (currentScopedDashboard && normalizeTabPath(pathnameRef.current) !== currentScopedDashboard.path) {
+      void navigate({ to: currentScopedDashboard.path as NavigateTo })
+    }
+  }, [navigate])
+
   const reorderTabs = useCallback((startIndex: number, endIndex: number) => {
+    if (startIndex === endIndex) return
     setTabs((prev) => {
-      // 如果涉及到不可拖拽的标签，不进行排序
-      if (prev[startIndex].sortable === false || prev[endIndex].sortable === false) {
+      const scope = scopeRef.current
+      const currentScoped = prev.filter((t) => t.scope === scope)
+      const sourceTab = currentScoped[startIndex]
+      const targetTab = currentScoped[endIndex]
+      if (!sourceTab || !targetTab) return prev
+      if (sourceTab.sortable === false || targetTab.sortable === false) {
         return prev
       }
 
-      const result = Array.from(prev)
-      const [removed] = result.splice(startIndex, 1)
-      result.splice(endIndex, 0, removed)
+      const reorderedScoped = Array.from(currentScoped)
+      const [removed] = reorderedScoped.splice(startIndex, 1)
+      if (!removed) return prev
+      reorderedScoped.splice(endIndex, 0, removed)
 
-      // 更新 order 字段
-      return result.map((tab, index) => ({ ...tab, order: index }))
+      const updatedScoped = reorderedScoped.map((tab, index) =>
+        tab.closable === false ? { ...tab, order: -1 } : { ...tab, order: index }
+      )
+      const otherScopeTabs = prev.filter((t) => t.scope !== scope)
+      return dedupeTabs([...otherScopeTabs, ...updatedScoped])
     })
   }, [])
 
@@ -345,7 +379,6 @@ export function useTabActions(): TabActionContextValue {
   return context
 }
 
-// Deprecated: Kept for backwards compatibility but shouldn't be used for new code
 export function useTabs(): TabStateContextValue & TabActionContextValue {
   const state = useTabState()
   const actions = useTabActions()

@@ -9,38 +9,38 @@ type HeaderProps = React.HTMLAttributes<HTMLElement> & {
 }
 
 export function Header({ className, fixed, children, ...props }: HeaderProps) {
-  const [offset, setOffset] = useState(0)
+  const [isScrolled, setIsScrolled] = useState(false)
 
   useEffect(() => {
+    if (!fixed) return
     const onScroll = () => {
-      setOffset(document.body.scrollTop || document.documentElement.scrollTop)
+      const scrolled = (document.body.scrollTop || document.documentElement.scrollTop) > 10
+      setIsScrolled((prev) => (prev === scrolled ? prev : scrolled))
     }
 
-    // Add scroll listener to the body
     document.addEventListener('scroll', onScroll, { passive: true })
-
-    // Clean up the event listener on unmount
     return () => document.removeEventListener('scroll', onScroll)
-  }, [])
+  }, [fixed])
 
   return (
     <header
       className={cn(
-        'z-50 h-14 border-b border-border/60 bg-background/80 backdrop-blur-md transition-shadow duration-200',
+        'z-50 h-14 border-b border-border bg-background/95 backdrop-blur-xs transition-shadow duration-200',
         fixed && 'header-fixed peer/header sticky top-0 w-[inherit]',
-        offset > 10 && fixed ? 'shadow-xs' : 'shadow-none',
+        isScrolled && fixed ? 'shadow-xs' : 'shadow-none',
         className
       )}
       {...props}
     >
-      <div className='relative flex h-full items-center gap-3 px-4 sm:gap-4'>
-        <SidebarTrigger variant='ghost' size='icon' className='size-8 rounded-md text-muted-foreground hover:text-foreground max-md:scale-110' />
+      <div className='relative flex h-full items-center gap-3 px-5 sm:gap-4 sm:px-7 lg:px-9'>
+        <SidebarTrigger
+          variant='ghost'
+          size='icon'
+          className='size-8 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground max-md:scale-110'
+        />
         <Separator orientation='vertical' className='h-4 bg-border/60' />
         {children}
       </div>
     </header>
   )
 }
-
-
-

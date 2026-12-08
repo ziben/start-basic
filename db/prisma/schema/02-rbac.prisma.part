@@ -48,7 +48,6 @@ model OrganizationRole {
   permissions OrganizationRolePermission[] // 角色的权限列表
 
   @@unique([organizationId, role])
-  @@index([organizationId])
   @@index([role])
   @@index([templateRoleId])
   @@map("organizationRole")
@@ -70,7 +69,6 @@ model OrganizationRolePermission {
   updatedAt DateTime @updatedAt
 
   @@unique([organizationRoleId, permissionId])
-  @@index([organizationRoleId])
   @@index([permissionId])
   @@map("organization_role_permissions")
 }
@@ -147,7 +145,6 @@ model Action {
   permissions Permission[]
 
   @@unique([resourceId, name])
-  @@index([resourceId])
   @@index([isSystem])
   @@map("actions")
 }
@@ -174,8 +171,6 @@ model Permission {
   organizationRolePermissions OrganizationRolePermission[]
 
   @@unique([resourceId, actionId])
-  @@index([code])
-  @@index([resourceId])
   @@index([actionId])
   @@index([isSystem])
   @@map("permissions")
@@ -202,7 +197,6 @@ model RolePermission {
   updatedAt DateTime @updatedAt
 
   @@unique([roleId, permissionId])
-  @@index([roleId])
   @@index([permissionId])
   @@map("role_permissions")
 }
@@ -280,7 +274,6 @@ model Department {
   members Member[]
 
   @@unique([organizationId, code])
-  @@index([organizationId])
   @@index([parentId])
   @@map("departments")
 }

@@ -3,7 +3,8 @@ import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useNavigate } from '@tanstack/react-router'
-import { IconFacebook, IconGithub } from '@/assets/brand-icons'
+import { Loader2 } from 'lucide-react'
+import { toast } from 'sonner'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
@@ -15,23 +16,18 @@ import { sanitizeRedirectTarget } from '~/modules/auth/shared/lib/safe-redirect'
 const formSchema = z
   .object({
     email: z.email({
-      error: (iss) => (iss.input === '' ? 'Please enter your email' : undefined),
+      error: (iss) => (iss.input === '' ? '请输入您的邮箱' : '请输入有效的邮箱地址'),
     }),
     password: z
       .string()
-      .min(1, {
-        message: 'Please enter your password',
-      })
-      .min(7, {
-        message: 'Password must be at least 7 characters long',
-      }),
+      .min(1, { message: '请输入密码' })
+      .min(8, { message: '密码长度至少为 8 个字符' }),
     confirmPassword: z
       .string()
-      .min(1, 'Please enter your password')
-      .min(7, 'Password must be at least 7 characters long  '),
+      .min(1, '请再次输入密码'),
   })
   .refine((data) => data.password === data.confirmPassword, {
-    message: "Passwords don't match.",
+    message: '两次输入的密码不一致',
     path: ['confirmPassword'],
   })
 
@@ -57,20 +53,26 @@ export function SignUpForm({ className, redirectTo, ...props }: SignUpFormProps)
   async function onSubmit(data: z.infer<typeof formSchema>) {
     setIsLoading(true)
     try {
-      await authClient.signUp.email({
+      const result = await authClient.signUp.email({
         email: data.email,
-        name: data.email.split('@')[0], // 使用邮箱前缀作为用户名
+        name: data.email.split('@')[0] || '用户',
         password: data.password,
       })
-      // 注册成功后重定向到登录页面或首页，并透传 redirect 参数
-      navigate({
+
+      if (result && typeof result === 'object' && 'error' in result && result.error) {
+        const errObj = result.error as { message?: string }
+        toast.error(errObj.message || '注册失败，请检查输入信息')
+        return
+      }
+
+      toast.success('注册成功，请登录')
+      void navigate({
         to: '/sign-in',
         search: { redirect: safeRedirect },
         replace: true,
       })
     } catch (error) {
-      console.error('注册失败:', error)
-      // 这里可以添加错误处理逻辑，例如显示错误消息
+      toast.error(error instanceof Error ? error.message : '注册失败，请稍后重试')
     } finally {
       setIsLoading(false)
     }
@@ -84,9 +86,9 @@ export function SignUpForm({ className, redirectTo, ...props }: SignUpFormProps)
           name='email'
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Email</FormLabel>
+              <FormLabel>邮箱</FormLabel>
               <FormControl>
-                <Input placeholder='name@example.com' {...field} />
+                <Input type='email' autoComplete='email' placeholder='name@example.com' {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -97,9 +99,9 @@ export function SignUpForm({ className, redirectTo, ...props }: SignUpFormProps)
           name='password'
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Password</FormLabel>
+              <FormLabel>密码</FormLabel>
               <FormControl>
-                <PasswordInput placeholder='********' {...field} />
+                <PasswordInput autoComplete='new-password' placeholder='至少 8 位字符' {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -110,38 +112,19 @@ export function SignUpForm({ className, redirectTo, ...props }: SignUpFormProps)
           name='confirmPassword'
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Confirm Password</FormLabel>
+              <FormLabel>确认密码</FormLabel>
               <FormControl>
-                <PasswordInput placeholder='********' {...field} />
+                <PasswordInput autoComplete='new-password' placeholder='请再次输入密码' {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
           )}
         />
         <Button className='mt-2' disabled={isLoading}>
-          Create Account
+          {isLoading ? <Loader2 className='animate-spin' /> : null}
+          {isLoading ? '创建中...' : '创建账户'}
         </Button>
-
-        <div className='relative my-2'>
-          <div className='absolute inset-0 flex items-center'>
-            <span className='w-full border-t' />
-          </div>
-          <div className='relative flex justify-center text-xs uppercase'>
-            <span className='bg-background px-2 text-muted-foreground'>Or continue with</span>
-          </div>
-        </div>
-
-        <div className='grid grid-cols-2 gap-2'>
-          <Button variant='outline' className='w-full' type='button' disabled={isLoading}>
-            <IconGithub className='h-4 w-4' /> GitHub
-          </Button>
-          <Button variant='outline' className='w-full' type='button' disabled={isLoading}>
-            <IconFacebook className='h-4 w-4' /> Facebook
-          </Button>
-        </div>
       </form>
     </Form>
   )
 }
-
-

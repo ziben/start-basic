@@ -2,9 +2,9 @@ import { loadLocalEnv } from './src/infrastructure/env/load-local-env'
 
 loadLocalEnv()
 import { defineConfig } from 'prisma/config'
-import { getDatabaseUrl } from './src/infrastructure/db/database-url'
+import { getDirectDatabaseUrl } from './src/infrastructure/db/database-url'
 
-const DATABASE_URL = getDatabaseUrl()
+const DATABASE_URL = getDirectDatabaseUrl()
 
 export default defineConfig({
   schema: 'db/prisma/schema.prisma',

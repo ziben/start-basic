@@ -22,8 +22,8 @@ export default function AdminTrafficChart({ data }: { data: readonly TrafficPoin
         <AreaChart data={[...data]} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
           <defs>
             <linearGradient id='trafficGradient' x1='0' y1='0' x2='0' y2='1'>
-              <stop offset='5%' stopColor='var(--foreground)' stopOpacity={0.25} />
-              <stop offset='95%' stopColor='var(--foreground)' stopOpacity={0.0} />
+              <stop offset='5%' stopColor='var(--primary)' stopOpacity={0.18} />
+              <stop offset='95%' stopColor='var(--primary)' stopOpacity={0.0} />
             </linearGradient>
           </defs>
           <CartesianGrid strokeDasharray='3 3' vertical={false} stroke='var(--border)' opacity={0.6} />
@@ -47,11 +47,11 @@ export default function AdminTrafficChart({ data }: { data: readonly TrafficPoin
                   <div className='font-medium text-foreground'>{item.time}</div>
                   <div className='mt-1 flex items-center gap-3 text-muted-foreground'>
                     <span>请求数:</span>
-                    <span className='font-mono font-semibold text-foreground'>{item.requests} req/s</span>
+                    <span className='font-semibold text-foreground tabular-nums'>{item.requests} req/s</span>
                   </div>
                   <div className='flex items-center gap-3 text-muted-foreground'>
                     <span>延迟:</span>
-                    <span className='font-mono font-semibold text-foreground'>{item.latency} ms</span>
+                    <span className='font-semibold text-foreground tabular-nums'>{item.latency} ms</span>
                   </div>
                 </div>
               )
@@ -60,8 +60,8 @@ export default function AdminTrafficChart({ data }: { data: readonly TrafficPoin
           <Area
             type='monotone'
             dataKey='requests'
-            stroke='var(--foreground)'
-            strokeWidth={1.5}
+            stroke='var(--primary)'
+            strokeWidth={2}
             fill='url(#trafficGradient)'
           />
         </AreaChart>

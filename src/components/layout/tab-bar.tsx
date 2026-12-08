@@ -1,6 +1,6 @@
-import React, { useRef, useCallback, memo } from 'react'
+import React, { useRef, useCallback, useEffect, useMemo, memo } from 'react'
 import { useRouter } from '@tanstack/react-router'
-import { useTabs } from '@/shared/context/tab-context'
+import { useTabActions, useTabState } from '@/shared/context/tab-context'
 import { cn } from '@/shared/lib/utils'
 import type { Tab } from '@/shared/types/tab-types'
 import {
@@ -82,10 +82,10 @@ const SortableTab = memo(function SortableTab({
                 }
               }}
               className={cn(
-                'group relative inline-flex h-8 max-w-[190px] min-w-[110px] items-center gap-2 rounded-md px-2.5 text-xs font-medium transition-all duration-150',
+                'group relative inline-flex h-7 max-w-[200px] min-w-[104px] items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors duration-150 ease-out',
                 isActive
-                  ? 'border border-border/80 bg-background text-foreground shadow-xs dark:border-white/10 dark:bg-zinc-900/90 dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]'
-                  : 'border border-transparent bg-transparent text-muted-foreground/80 hover:border-border/40 hover:bg-muted/50 hover:text-foreground'
+                  ? 'border border-border/70 bg-background text-foreground shadow-2xs dark:border-border/80 dark:bg-card'
+                  : 'border border-transparent bg-transparent text-muted-foreground hover:text-foreground'
               )}
             >
               {Icon && (
@@ -119,7 +119,12 @@ const SortableTab = memo(function SortableTab({
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent className='w-48'>
-        <ContextMenuItem onClick={() => router.invalidate()}>
+        <ContextMenuItem
+          onClick={() => {
+            if (!isActive) onActivate(tab.id)
+            void router.invalidate()
+          }}
+        >
           <RefreshCcw className='mr-2 h-4 w-4' />
           <span>刷新当前</span>
         </ContextMenuItem>
@@ -143,8 +148,9 @@ const SortableTab = memo(function SortableTab({
   )
 })
 
-export function TabBar(): React.ReactElement {
-  const tabContext = useTabs()
+export function TabBar(): React.ReactElement | null {
+  const { tabs, activeTabId } = useTabState()
+  const { activateTab, closeTab, closeOtherTabs, closeTabsToRight, reorderTabs } = useTabActions()
   const scrollRef = useRef<HTMLDivElement>(null)
 
   const sensors = useSensors(
@@ -164,47 +170,49 @@ export function TabBar(): React.ReactElement {
     })
   )
 
+  const tabIds = useMemo(() => tabs.map((tab) => tab.id), [tabs])
+
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
-      if (!tabContext) return
-
       const { active, over } = event
-
       if (over && active.id !== over.id) {
-        const oldIndex = tabContext.tabs.findIndex((tab) => tab.id === active.id)
-        const newIndex = tabContext.tabs.findIndex((tab) => tab.id === over.id)
-        tabContext.reorderTabs(oldIndex, newIndex)
+        const oldIndex = tabIds.indexOf(String(active.id))
+        const newIndex = tabIds.indexOf(String(over.id))
+        if (oldIndex !== -1 && newIndex !== -1) {
+          reorderTabs(oldIndex, newIndex)
+        }
       }
     },
-    [tabContext]
+    [tabIds, reorderTabs]
   )
 
-  // 处理鼠标滚轮将垂直滚动转换为水平滚动
-  const handleWheel = useCallback((e: React.WheelEvent<HTMLDivElement>) => {
-    if (scrollRef.current && e.deltaY !== 0) {
-      e.preventDefault()
-      scrollRef.current.scrollLeft += e.deltaY
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const handleWheel = (e: WheelEvent) => {
+      if (e.deltaY !== 0) {
+        e.preventDefault()
+        el.scrollLeft += e.deltaY
+      }
     }
-  }, [])
+    el.addEventListener('wheel', handleWheel, { passive: false })
+    return () => el.removeEventListener('wheel', handleWheel)
+  }, [tabs.length])
 
-  if (!tabContext || tabContext.tabs.length === 0) {
-    // 返回与内容高度一致的空结构维持高度，防止闪烁 (Layout Shift)
-    return <div className='hidden h-10 border-b border-border/60 bg-background/40 backdrop-blur-md md:block' />
+  if (tabs.length === 0) {
+    return null
   }
 
-  const { tabs, activeTabId, activateTab, closeTab, closeOtherTabs, closeTabsToRight } = tabContext
-
   return (
-    <div className='hidden border-b border-border/60 bg-background/40 backdrop-blur-md md:block'>
-      <div className='flex h-10 items-center px-3'>
+    <div className='hidden border-b border-border/60 bg-background md:block'>
+      <div className='flex h-11 items-center px-5 sm:px-7 lg:px-9'>
         <Tabs value={activeTabId || ''} className='w-full overflow-hidden'>
           <TabsList
             ref={scrollRef}
-            onWheel={handleWheel}
-            className='no-scrollbar h-9 w-full justify-start gap-1 overflow-x-auto bg-transparent p-0'
+            className='no-scrollbar h-9 w-fit max-w-full justify-start gap-0.5 self-start overflow-x-auto rounded-lg border-0 bg-secondary/80 p-1'
           >
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-              <SortableContext items={tabs.map((tab) => tab.id)} strategy={horizontalListSortingStrategy}>
+              <SortableContext items={tabIds} strategy={horizontalListSortingStrategy}>
                 {tabs.map((tab) => (
                   <SortableTab
                     key={tab.id}

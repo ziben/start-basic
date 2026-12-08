@@ -1,9 +1,19 @@
 export * from '~/modules/navigation/admin'
-export * from '~/modules/identity'
-export * from '~/modules/organization'
+export {
+  AdminAccount,
+  AdminSession,
+  AdminUsers,
+  AdminVerification,
+} from '~/modules/identity'
+export {
+  AdminInvitation,
+  DepartmentsPage,
+  MembersPage,
+  OrganizationsPage,
+} from '~/modules/organization'
 export * from './features/i18n'
 export * from '~/modules/audit/admin'
-export * from '~/modules/rbac'
-export * from '~/modules/system-config'
+export { OrgRolesPage, PermissionsPage, RolesPage } from '~/modules/rbac'
+export { AdminSystemConfigPage } from '~/modules/system-config'
 export * from './features/module-diagnostics'
 export * from '~/shared/hooks/use-translation'

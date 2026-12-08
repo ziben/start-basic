@@ -13,6 +13,22 @@ import { getAccessControl } from './auth-dynamic'
 let authInstance: Auth<any> | null = null
 let initPromise: Promise<Auth<any>> | null = null
 
+export function getVercelTrustedOrigins(env: NodeJS.ProcessEnv = process.env): string[] {
+  const candidates = [
+    env.VERCEL_URL,
+    env.VERCEL_BRANCH_URL,
+    env.VERCEL_PROJECT_PRODUCTION_URL,
+  ]
+
+  const origins: string[] = []
+  for (const raw of candidates) {
+    const trimmed = raw?.trim()
+    if (!trimmed) continue
+    origins.push(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`)
+  }
+  return origins
+}
+
 /**
  * 初始化 better-auth 实例
  */
@@ -39,7 +55,9 @@ export async function initAuth() {
       const { globalAc, orgAc, globalRoles, orgRoles } = await getAccessControl(prisma)
 
       // 创建 better-auth 实例
-      const trustedOrigins = getRuntimeConfig('auth.trustedOrigins')
+      const trustedOrigins = Array.from(
+        new Set([...getRuntimeConfig('auth.trustedOrigins'), ...getVercelTrustedOrigins()]),
+      )
       const plugins = moduleRegistry.getBetterAuthServerPlugins({
         globalAc,
         orgAc,
@@ -66,6 +84,12 @@ export async function initAuth() {
         emailAndPassword: {
           enabled: true,
           requireEmailVerification: false,
+        },
+        session: {
+          cookieCache: {
+            enabled: true,
+            maxAge: 5 * 60,
+          },
         },
         plugins,
         user: {

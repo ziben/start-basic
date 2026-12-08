@@ -4,9 +4,7 @@
  */
 import { z } from 'zod'
 import { createServerFn } from '@tanstack/react-start'
-import { getRequest } from '@tanstack/react-start/server'
 import { requireAdmin } from '~/shared/server-fns/require-admin'
-import { auth } from '~/modules/auth/shared/lib/auth'
 
 const CreateRuntimeConfigSchema = z
   .object({
@@ -46,13 +44,13 @@ const DeleteRuntimeConfigSchema = z.object({
   id: z.string().min(1),
 })
 
-async function getOperator(): Promise<{ operatorId: string | null; operatorName: string | null }> {
-  const request = getRequest()
-  if (!request) return { operatorId: null, operatorName: null }
-  const session = await auth.api.getSession({ headers: request.headers })
+function toOperator(admin: { id?: string | null; name?: string | null }): {
+  operatorId: string | null
+  operatorName: string | null
+} {
   return {
-    operatorId: session?.user?.id ?? null,
-    operatorName: session?.user?.name ?? null,
+    operatorId: admin.id ?? null,
+    operatorName: admin.name ?? null,
   }
 }
 
@@ -75,18 +73,18 @@ export const getPublicRuntimeConfigsFn = createServerFn({ method: 'GET' })
 export const createRuntimeConfigFn = createServerFn({ method: 'POST' })
   .validator((data: z.infer<typeof CreateRuntimeConfigSchema>) => CreateRuntimeConfigSchema.parse(data))
   .handler(async ({ data }: { data: z.infer<typeof CreateRuntimeConfigSchema> }) => {
-    await requireAdmin('CreateRuntimeConfig')
+    const admin = await requireAdmin('CreateRuntimeConfig')
     const { RuntimeConfigService } = await import('../services/runtime-config.service')
-    const operator = await getOperator()
+    const operator = toOperator(admin)
     return RuntimeConfigService.create({ ...data, ...operator })
   })
 
 export const updateRuntimeConfigFn = createServerFn({ method: 'POST' })
   .validator((data: z.infer<typeof UpdateRuntimeConfigSchema>) => UpdateRuntimeConfigSchema.parse(data))
   .handler(async ({ data }: { data: z.infer<typeof UpdateRuntimeConfigSchema> }) => {
-    await requireAdmin('UpdateRuntimeConfig')
+    const admin = await requireAdmin('UpdateRuntimeConfig')
     const { RuntimeConfigService } = await import('../services/runtime-config.service')
-    const operator = await getOperator()
+    const operator = toOperator(admin)
     return RuntimeConfigService.update({ ...data, ...operator })
   })
 
@@ -101,9 +99,9 @@ export const getRuntimeConfigHistoryFn = createServerFn({ method: 'GET' })
 export const deleteRuntimeConfigFn = createServerFn({ method: 'POST' })
   .validator((data: z.infer<typeof DeleteRuntimeConfigSchema>) => DeleteRuntimeConfigSchema.parse(data))
   .handler(async ({ data }: { data: z.infer<typeof DeleteRuntimeConfigSchema> }) => {
-    await requireAdmin('DeleteRuntimeConfig')
+    const admin = await requireAdmin('DeleteRuntimeConfig')
     const { RuntimeConfigService } = await import('../services/runtime-config.service')
-    const operator = await getOperator()
+    const operator = toOperator(admin)
     await RuntimeConfigService.delete({ ...data, ...operator })
     return { success: true }
   })
@@ -111,9 +109,9 @@ export const deleteRuntimeConfigFn = createServerFn({ method: 'POST' })
 export const refreshRuntimeConfigFn = createServerFn({ method: 'POST' })
   .validator(z.void())
   .handler(async () => {
-    await requireAdmin('RefreshRuntimeConfig')
+    const admin = await requireAdmin('RefreshRuntimeConfig')
     const { RuntimeConfigService } = await import('../services/runtime-config.service')
-    const operator = await getOperator()
+    const operator = toOperator(admin)
     const { refreshedAt } = await RuntimeConfigService.refresh(operator.operatorId, operator.operatorName)
     return {
       success: true,

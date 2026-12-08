@@ -64,6 +64,7 @@
  */
 
 import path from 'node:path'
+import { brotliCompressSync, constants as zlibConstants } from 'node:zlib'
 import { disconnectDb } from './src/infrastructure/db/prisma-client'
 import { readinessResponse } from './src/infrastructure/observability/health-check'
 import { flushLogs } from './src/modules/audit/shared/services/server-log-writer'
@@ -136,8 +137,9 @@ const VERBOSE = process.env.ASSET_PRELOAD_VERBOSE_LOGGING === 'true'
 // Optional ETag feature
 const ENABLE_ETAG = (process.env.ASSET_PRELOAD_ENABLE_ETAG ?? 'true') === 'true'
 
-// Optional Gzip feature
+// Optional Gzip / Brotli feature
 const ENABLE_GZIP = (process.env.ASSET_PRELOAD_ENABLE_GZIP ?? 'true') === 'true'
+const ENABLE_BROTLI = (process.env.ASSET_PRELOAD_ENABLE_BROTLI ?? 'true') === 'true'
 const GZIP_MIN_BYTES = Number(process.env.ASSET_PRELOAD_GZIP_MIN_SIZE ?? 1024) // 1KB
 const GZIP_TYPES = (
   process.env.ASSET_PRELOAD_GZIP_MIME_TYPES ??
@@ -181,6 +183,7 @@ interface AssetMetadata {
  */
 interface InMemoryAsset {
   raw: Uint8Array
+  br?: Uint8Array
   gz?: Uint8Array
   etag?: string
   type: string
@@ -244,18 +247,42 @@ function compressDataIfAppropriate(
   }
 }
 
+function compressBrotliIfAppropriate(
+  data: Uint8Array,
+  mimeType: string,
+): Uint8Array | undefined {
+  if (!ENABLE_BROTLI) return undefined
+  if (data.byteLength < GZIP_MIN_BYTES) return undefined
+  if (!isMimeTypeCompressible(mimeType)) return undefined
+  try {
+    return brotliCompressSync(data, {
+      params: {
+        [zlibConstants.BROTLI_PARAM_QUALITY]: 5,
+      },
+    })
+  } catch {
+    return undefined
+  }
+}
+
+const BASE_SECURITY_HEADERS: Record<string, string> = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'SAMEORIGIN',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  ...(process.env.NODE_ENV === 'production'
+    ? { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' }
+    : {}),
+}
+
 function isHashedStaticRoute(route: string): boolean {
   return route.startsWith('/assets/')
 }
 
 function withSecurityHeaders(response: Response): Response {
   const headers = new Headers(response.headers)
-  if (!headers.has('X-Content-Type-Options')) headers.set('X-Content-Type-Options', 'nosniff')
-  if (!headers.has('X-Frame-Options')) headers.set('X-Frame-Options', 'SAMEORIGIN')
-  if (!headers.has('Referrer-Policy')) headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
-  if (!headers.has('Permissions-Policy')) headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
-  if (process.env.NODE_ENV === 'production' && !headers.has('Strict-Transport-Security')) {
-    headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+  for (const [key, value] of Object.entries(BASE_SECURITY_HEADERS)) {
+    if (!headers.has(key)) headers.set(key, value)
   }
 
   const emptyBody = response.status === 204 || response.status === 304
@@ -267,56 +294,79 @@ function withSecurityHeaders(response: Response): Response {
 }
 
 /**
- * Create response handler function with ETag and Gzip support
+ * Create response handler function with zero-copy buffers, ETag, Brotli & Gzip support
  */
 function createResponseHandler(
   asset: InMemoryAsset,
 ): (req: Request) => Response {
-  return (req: Request) => {
-    const cacheControl = asset.immutable
-      ? 'public, max-age=31536000, immutable'
-      : 'public, max-age=3600'
-    const headers: Record<string, string> = {
-      'Content-Type': asset.type,
-      'Cache-Control': cacheControl,
-    }
+  const cacheControl = asset.immutable
+    ? 'public, max-age=31536000, immutable'
+    : 'public, max-age=3600'
+  const hasCompressed = Boolean((ENABLE_BROTLI && asset.br) || (ENABLE_GZIP && asset.gz))
 
-    if (ENABLE_GZIP && asset.gz) {
-      headers.Vary = 'Accept-Encoding'
-    }
+  const baseHeaders: Record<string, string> = {
+    ...BASE_SECURITY_HEADERS,
+    'Content-Type': asset.type,
+    'Cache-Control': cacheControl,
+  }
+  if (hasCompressed) {
+    baseHeaders.Vary = 'Accept-Encoding'
+  }
+  if (ENABLE_ETAG && asset.etag) {
+    baseHeaders.ETag = asset.etag
+  }
 
-    if (ENABLE_ETAG && asset.etag) {
-      const ifNone = req.headers.get('if-none-match')
-      if (ifNone && ifNone === asset.etag) {
-        const notModifiedHeaders: Record<string, string> = {
+  const notModifiedHeaders: Record<string, string> | undefined =
+    ENABLE_ETAG && asset.etag
+      ? {
+          ...BASE_SECURITY_HEADERS,
           ETag: asset.etag,
           'Cache-Control': cacheControl,
+          ...(hasCompressed ? { Vary: 'Accept-Encoding' } : {}),
         }
-        if (ENABLE_GZIP && asset.gz) {
-          notModifiedHeaders.Vary = 'Accept-Encoding'
-        }
+      : undefined
+
+  return (req: Request) => {
+    if (notModifiedHeaders && asset.etag) {
+      const ifNone = req.headers.get('if-none-match')
+      if (ifNone && ifNone === asset.etag) {
         return new Response(null, {
           status: 304,
           headers: notModifiedHeaders,
         })
       }
-      headers.ETag = asset.etag
     }
 
-    if (
-      ENABLE_GZIP &&
-      asset.gz &&
-      req.headers.get('accept-encoding')?.includes('gzip')
-    ) {
-      headers['Content-Encoding'] = 'gzip'
-      headers['Content-Length'] = String(asset.gz.byteLength)
-      const gzCopy = new Uint8Array(asset.gz)
-      return new Response(gzCopy, { status: 200, headers })
+    const acceptEncoding = req.headers.get('accept-encoding')
+    if (ENABLE_BROTLI && asset.br && acceptEncoding?.includes('br')) {
+      return new Response(asset.br as unknown as BodyInit, {
+        status: 200,
+        headers: {
+          ...baseHeaders,
+          'Content-Encoding': 'br',
+          'Content-Length': String(asset.br.byteLength),
+        },
+      })
     }
 
-    headers['Content-Length'] = String(asset.raw.byteLength)
-    const rawCopy = new Uint8Array(asset.raw)
-    return new Response(rawCopy, { status: 200, headers })
+    if (ENABLE_GZIP && asset.gz && acceptEncoding?.includes('gzip')) {
+      return new Response(asset.gz as unknown as BodyInit, {
+        status: 200,
+        headers: {
+          ...baseHeaders,
+          'Content-Encoding': 'gzip',
+          'Content-Length': String(asset.gz.byteLength),
+        },
+      })
+    }
+
+    return new Response(asset.raw as unknown as BodyInit, {
+      status: 200,
+      headers: {
+        ...baseHeaders,
+        'Content-Length': String(asset.raw.byteLength),
+      },
+    })
   }
 }
 
@@ -366,65 +416,75 @@ async function initializeStaticRoutes(
 
   try {
     const glob = createCompositeGlobPattern()
+    const relativePaths: string[] = []
     for await (const relativePath of glob.scan({ cwd: clientDirectory })) {
-      const filepath = path.join(clientDirectory, relativePath)
-      const route = `/${relativePath.split(path.sep).join(path.posix.sep)}`
+      relativePaths.push(relativePath)
+    }
 
-      try {
-        // Get file metadata
-        const file = Bun.file(filepath)
+    const PRELOAD_CONCURRENCY = 16
+    for (let i = 0; i < relativePaths.length; i += PRELOAD_CONCURRENCY) {
+      const batch = relativePaths.slice(i, i + PRELOAD_CONCURRENCY)
+      await Promise.all(
+        batch.map(async (relativePath) => {
+          const filepath = path.join(clientDirectory, relativePath)
+          const route = `/${relativePath.split(path.sep).join(path.posix.sep)}`
 
-        // Skip if file doesn't exist or is empty
-        if (!(await file.exists()) || file.size === 0) {
-          continue
-        }
+          try {
+            const file = Bun.file(filepath)
+            if (!(await file.exists()) || file.size === 0) {
+              return
+            }
 
-        const metadata: AssetMetadata = {
-          route,
-          size: file.size,
-          type: file.type || 'application/octet-stream',
-        }
+            const metadata: AssetMetadata = {
+              route,
+              size: file.size,
+              type: file.type || 'application/octet-stream',
+            }
 
-        // Determine if file should be preloaded
-        const matchesPattern = isFileEligibleForPreloading(relativePath)
-        const withinSizeLimit = file.size <= MAX_PRELOAD_BYTES
+            const matchesPattern = isFileEligibleForPreloading(relativePath)
+            const withinSizeLimit = file.size <= MAX_PRELOAD_BYTES
 
-        if (matchesPattern && withinSizeLimit) {
-          // Preload small files into memory with ETag and Gzip support
-          const bytes = new Uint8Array(await file.arrayBuffer())
-          const gz = compressDataIfAppropriate(bytes, metadata.type)
-          const etag = ENABLE_ETAG ? computeEtag(bytes) : undefined
-          const asset: InMemoryAsset = {
-            raw: bytes,
-            gz,
-            etag,
-            type: metadata.type,
-            immutable: isHashedStaticRoute(route),
-            size: bytes.byteLength,
+            if (matchesPattern && withinSizeLimit) {
+              const bytes = new Uint8Array(await file.arrayBuffer())
+              const br = compressBrotliIfAppropriate(bytes, metadata.type)
+              const gz = compressDataIfAppropriate(bytes, metadata.type)
+              const etag = ENABLE_ETAG ? computeEtag(bytes) : undefined
+              const asset: InMemoryAsset = {
+                raw: bytes,
+                br,
+                gz,
+                etag,
+                type: metadata.type,
+                immutable: isHashedStaticRoute(route),
+                size: bytes.byteLength,
+              }
+              routes[route] = createResponseHandler(asset)
+
+              loaded.push({ ...metadata, size: bytes.byteLength })
+              totalPreloadedBytes += bytes.byteLength
+            } else {
+              const immutable = isHashedStaticRoute(route)
+              const cacheControl = immutable ? 'public, max-age=31536000, immutable' : 'public, max-age=3600'
+              routes[route] = () => {
+                const fileOnDemand = Bun.file(filepath)
+                return new Response(fileOnDemand, {
+                  headers: {
+                    ...BASE_SECURITY_HEADERS,
+                    'Content-Type': metadata.type,
+                    'Cache-Control': cacheControl,
+                  },
+                })
+              }
+
+              skipped.push(metadata)
+            }
+          } catch (error: unknown) {
+            if (error instanceof Error && error.name !== 'EISDIR') {
+              log.error(`Failed to load ${filepath}: ${error.message}`)
+            }
           }
-          routes[route] = createResponseHandler(asset)
-
-          loaded.push({ ...metadata, size: bytes.byteLength })
-          totalPreloadedBytes += bytes.byteLength
-        } else {
-          // Serve large or filtered files on-demand
-          routes[route] = () => {
-            const fileOnDemand = Bun.file(filepath)
-            return new Response(fileOnDemand, {
-              headers: {
-                'Content-Type': metadata.type,
-                'Cache-Control': 'public, max-age=3600',
-              },
-            })
-          }
-
-          skipped.push(metadata)
-        }
-      } catch (error: unknown) {
-        if (error instanceof Error && error.name !== 'EISDIR') {
-          log.error(`Failed to load ${filepath}: ${error.message}`)
-        }
-      }
+        })
+      )
     }
 
     // Show detailed file overview only when verbose mode is enabled
@@ -628,7 +688,7 @@ async function initializeServer() {
 
     const staticHandler = routes[url.pathname]
     if (staticHandler) {
-      return withSecurityHeaders(await staticHandler(req))
+      return staticHandler(req)
     }
 
     try {

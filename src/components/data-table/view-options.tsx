@@ -19,9 +19,9 @@ export function DataTableViewOptions<TData extends RowData>({ table }: DataTable
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button variant='outline' size='sm' className='ms-auto hidden h-8 lg:flex'>
+        <Button variant='outline' size='sm' className='ms-auto flex h-8'>
           <SlidersHorizontal className='size-4' />
-          查看
+          显示列
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' className='w-[150px]'>

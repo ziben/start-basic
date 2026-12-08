@@ -20,7 +20,12 @@ export interface TabStateContextValue {
 }
 
 export interface TabActionContextValue {
-    openTab: (path: string | undefined, title: string, icon?: React.ElementType | string) => boolean
+    openTab: (
+        path: string | undefined,
+        title: string,
+        icon?: React.ElementType | string,
+        options?: { skipNavigate?: boolean }
+    ) => boolean
     closeTab: (tabId: string) => void
     activateTab: (tabId: string) => void
     closeOtherTabs: (tabId: string) => void
