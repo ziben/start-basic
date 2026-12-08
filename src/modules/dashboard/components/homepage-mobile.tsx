@@ -1,5 +1,5 @@
-import { FieldnoteDashboard } from '../features/fieldnote/fieldnote-dashboard'
+import { PortalHomepage } from '../features/homepage/portal-homepage'
 
 export function HomepageMobile() {
-  return <FieldnoteDashboard />
+  return <PortalHomepage />
 }
