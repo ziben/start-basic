@@ -49,8 +49,8 @@ export type SeoTemplateConfig = {
 }
 
 export const DEFAULT_SEO_TEMPLATE_CONFIG: SeoTemplateConfig = {
-  appName: env.VITE_APP_NAME ?? 'Zi Start',
-  appDesc: env.VITE_APP_DESC ?? 'Zi Start.',
+  appName: env.VITE_APP_NAME ?? '拾册',
+  appDesc: env.VITE_APP_DESC ?? '家庭健康档案与个人题库工作台',
   titleTemplate: '{{pageTitle}} | {{appName}}',
   descriptionTemplate: '{{pageDesc}} · {{appName}}',
 }

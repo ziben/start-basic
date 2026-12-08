@@ -4,6 +4,7 @@ import { Activity, BookOpen, LayoutDashboard, Settings, Users } from 'lucide-rea
 import { useSidebar } from '~/modules/admin/shared/sidebar'
 import { useLayout } from '~/shared/context/layout-provider'
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarRail } from '@/components/ui/sidebar'
+import { env } from '@/shared/lib/env'
 import { NavGroup as NavGroupComponent } from '@/components/layout/nav-group'
 import { NavUser } from '@/components/layout/nav-user'
 import { AppTitle } from './app-title'
@@ -82,7 +83,7 @@ export function AppSidebar(): ReactElement {
       </SidebarContent>
       <SidebarFooter>
         <NavUser user={sidebarData?.user} />
-        <ShellBrand name='Start Basic' plan='工作台' />
+        <ShellBrand name={env.VITE_APP_NAME || '拾册'} plan='工作台' />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

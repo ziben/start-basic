@@ -5,8 +5,8 @@ const envSchema = z.object({
   VITE_APP_URL: z.string().url().optional(),
   VITE_PC_HOMEPAGE_ROUTE: z.string().default('/'),
   VITE_MOBILE_HOMEPAGE_ROUTE: z.string().default('/'),
-  VITE_APP_NAME: z.string().default('Zi Start'),
-  VITE_APP_DESC: z.string().default('Zi Start.'),
+  VITE_APP_NAME: z.string().default('拾册'),
+  VITE_APP_DESC: z.string().default('家庭健康档案与个人题库工作台'),
   VITE_ADMIN_APP_NAME: z.string().optional(),
   VITE_ADMIN_APP_DESC: z.string().optional(),
 })

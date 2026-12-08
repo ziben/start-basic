@@ -1,7 +1,7 @@
 export default {
   app: {
-    title: 'TanStack Start | Type-Safe, Client-First, Full-Stack React Framework',
-    description: 'TanStack Start is a type-safe, client-first, full-stack React framework.',
+    title: '拾册 | Family Health & Question Bank Workspace',
+    description: 'Family health records, chronic care tracking, and personal question bank workspace.',
   },
   common: {
     loading: 'Loading...',

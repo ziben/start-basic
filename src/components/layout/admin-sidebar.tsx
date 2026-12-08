@@ -5,6 +5,7 @@ import { useSidebar as useDynamicSidebar } from '~/modules/admin/shared/sidebar'
 import { mergeRequiredAdminGroups } from '~/modules/admin/shared/sidebar/required-groups'
 import { useLayout } from '~/shared/context/layout-provider'
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarRail } from '@/components/ui/sidebar'
+import { env } from '@/shared/lib/env'
 import { createAdminSidebarData } from '@/components/layout/data/sidebar-data'
 import { NavGroup as NavGroupComponent } from '@/components/layout/nav-group'
 import { NavUser } from '@/components/layout/nav-user'
@@ -46,7 +47,7 @@ export function AdminSidebar(): ReactElement {
       </SidebarContent>
       <SidebarFooter>
         <NavUser user={userData} />
-        <ShellBrand name='Start Basic' plan='管理端' />
+        <ShellBrand name={env.VITE_ADMIN_APP_NAME || env.VITE_APP_NAME || '拾册'} plan='管理端' />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

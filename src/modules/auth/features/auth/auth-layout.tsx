@@ -1,3 +1,4 @@
+import { env } from '@/shared/lib/env'
 import { Logo } from '@/assets/logo'
 
 type AuthLayoutProps = {
@@ -10,7 +11,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
       <div className='mx-auto flex w-full flex-col justify-center gap-5 sm:w-[480px]'>
         <div className='flex items-center justify-center gap-2'>
           <Logo className='text-primary' />
-          <h1 className='text-xl font-extrabold'>Start Basic</h1>
+          <h1 className='text-xl font-extrabold'>{env.VITE_APP_NAME || '拾册'}</h1>
         </div>
         {children}
       </div>

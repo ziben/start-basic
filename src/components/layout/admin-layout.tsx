@@ -13,8 +13,8 @@ import { SkipToMain } from '@/components/skip-to-main'
 import { AppHeader } from '@/components/layout/app-header'
 
 const ADMIN_SEO_CONFIG = {
-  appName: env.VITE_ADMIN_APP_NAME ?? env.VITE_APP_NAME ?? 'Zi Start',
-  appDesc: env.VITE_ADMIN_APP_DESC ?? env.VITE_APP_DESC ?? 'Zi Start.',
+  appName: env.VITE_ADMIN_APP_NAME ?? env.VITE_APP_NAME ?? '拾册',
+  appDesc: env.VITE_ADMIN_APP_DESC ?? env.VITE_APP_DESC ?? '家庭健康档案与个人题库工作台',
   titleTemplate: '{{pageTitle}} | {{appName}}',
   descriptionTemplate: '{{pageDesc}} · {{appName}}',
 } as const

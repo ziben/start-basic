@@ -1,7 +1,7 @@
 export default {
   app: {
-    title: 'TanStack Start | 全栈React框架',
-    description: 'TanStack Start是一个类型安全、客户端优先的全栈React框架。',
+    title: '拾册 | 家庭健康档案与个人题库工作台',
+    description: '家庭健康档案、慢病记录与个人题库组卷工作台。',
   },
   common: {
     loading: '加载中...',

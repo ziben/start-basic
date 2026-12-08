@@ -34,7 +34,7 @@ export function PublicLayout({ children }: PublicLayoutProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const year = new Date().getFullYear()
-  const appName = env.VITE_APP_NAME || 'Zi Start'
+  const appName = env.VITE_APP_NAME || '拾册'
   const showAdmin = hasAdminRole(user?.role)
   const userLabel = user?.name?.trim() || user?.email?.trim() || '账户'
   const userInitial = userLabel.slice(0, 1).toUpperCase()

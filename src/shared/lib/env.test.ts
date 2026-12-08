@@ -25,8 +25,8 @@ describe('public environment configuration', () => {
     expect(env).toEqual({
       VITE_PC_HOMEPAGE_ROUTE: '/',
       VITE_MOBILE_HOMEPAGE_ROUTE: '/',
-      VITE_APP_NAME: 'Zi Start',
-      VITE_APP_DESC: 'Zi Start.',
+      VITE_APP_NAME: '拾册',
+      VITE_APP_DESC: '家庭健康档案与个人题库工作台',
     })
   })
 

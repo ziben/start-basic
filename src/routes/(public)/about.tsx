@@ -11,7 +11,7 @@ function AboutPage() {
         <h1 className='mb-6 text-3xl font-bold tracking-tight'>关于我们</h1>
         <div className='prose prose-neutral dark:prose-invert'>
           <p className='text-lg text-muted-foreground'>
-            Start Basic 是一个现代化的全栈应用模板，旨在帮助开发者快速构建高质量的 Web 应用。
+            拾册是集家庭健康档案、慢病日常记录与个人题库组卷于一体的全栈工作台，兼顾桌面端深度整理与移动端随手记。
           </p>
 
           <h2 className='mt-8 mb-4 text-2xl font-semibold'>技术栈</h2>
