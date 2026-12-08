@@ -96,7 +96,10 @@ export async function seedBase() {
   const prisma = await getDb()
 
   try {
-    await prisma.$transaction((tx) => seedBaseData(tx))
+    await prisma.$transaction((tx) => seedBaseData(tx), {
+      maxWait: 20_000,
+      timeout: 120_000,
+    })
   } finally {
     await prisma.$disconnect()
   }
@@ -267,47 +270,72 @@ async function seedBaseData(prisma: Prisma.TransactionClient): Promise<void> {
     { name: 'unban', displayName: '解封' },
   ]
 
+  const resourceIds = Object.values(resources).map((res) => res.id)
+  const resourceNameById = new Map<string, string>(
+    Object.entries(resources).map(([resName, res]) => [res.id, resName])
+  )
+
+  const actionRows = Object.values(resources).flatMap((res) =>
+    actionsData.map((a) => ({
+      ...a,
+      resourceId: res.id,
+      isSystem: true,
+    }))
+  )
+  await prisma.action.createMany({ data: actionRows, skipDuplicates: true })
+
+  const allActions = await prisma.action.findMany({
+    where: { resourceId: { in: resourceIds } },
+  })
   const actions: Record<string, Record<string, SeedAction>> = {}
   for (const resName in resources) {
     actions[resName] = {}
-    for (const a of actionsData) {
-      actions[resName][a.name] = await prisma.action.upsert({
-        where: { resourceId_name: { resourceId: resources[resName].id, name: a.name } },
-        update: { displayName: a.displayName },
-        create: { ...a, resourceId: resources[resName].id, isSystem: true },
-      })
+  }
+  for (const act of allActions) {
+    const resName = resourceNameById.get(act.resourceId)
+    if (resName) {
+      actions[resName][act.name] = act
     }
   }
 
+  const permissionRows: Array<{
+    code: string
+    displayName: string
+    resourceId: string
+    actionId: string
+    isSystem: boolean
+    category: string
+  }> = []
   for (const resName in resources) {
     for (const actName in actions[resName]) {
-      const code = `${resName}:${actName}`
-      const perm = await prisma.permission.upsert({
-        where: { code },
-        update: { displayName: `${actions[resName][actName].displayName}${resources[resName].displayName}` },
-        create: {
-          code,
-          displayName: `${actions[resName][actName].displayName}${resources[resName].displayName}`,
-          resourceId: resources[resName].id,
-          actionId: actions[resName][actName].id,
-          isSystem: true,
-          category: resources[resName].displayName,
-        },
-      })
-
-      await prisma.rolePermission.upsert({
-        where: { roleId_permissionId: { roleId: roles['superadmin'].id, permissionId: perm.id } },
-        update: {},
-        create: { roleId: roles['superadmin'].id, permissionId: perm.id, dataScope: 'ALL' },
-      })
-
-      await prisma.rolePermission.upsert({
-        where: { roleId_permissionId: { roleId: roles['admin'].id, permissionId: perm.id } },
-        update: {},
-        create: { roleId: roles['admin'].id, permissionId: perm.id, dataScope: 'ALL' },
+      const res = resources[resName]
+      const act = actions[resName][actName]
+      permissionRows.push({
+        code: `${resName}:${actName}`,
+        displayName: `${act.displayName}${res.displayName}`,
+        resourceId: res.id,
+        actionId: act.id,
+        isSystem: true,
+        category: res.displayName,
       })
     }
   }
+
+  await prisma.permission.createMany({ data: permissionRows, skipDuplicates: true })
+
+  const allPermissions = await prisma.permission.findMany({
+    where: { code: { in: permissionRows.map((p) => p.code) } },
+    select: { id: true, code: true },
+  })
+
+  const rolePermissionRows = [roles['superadmin'].id, roles['admin'].id].flatMap((roleId) =>
+    allPermissions.map((perm) => ({
+      roleId,
+      permissionId: perm.id,
+      dataScope: 'ALL',
+    }))
+  )
+  await prisma.rolePermission.createMany({ data: rolePermissionRows, skipDuplicates: true })
 
   console.log('Seeding sidebar data...')
 

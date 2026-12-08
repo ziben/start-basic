@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Prisma } from '../../../src/generated/prisma/client'
-import { seedAdminUser } from './base'
+import { getDb } from '~/shared/lib/db'
+import { seedAdminUser, seedBase } from './base'
 
 const mocks = vi.hoisted(() => ({
   hashPassword: vi.fn().mockResolvedValue('new-password-hash'),
@@ -109,5 +110,21 @@ describe('seed admin credential identity', () => {
     await expect(seedAdminUser(transaction)).rejects.toThrow('SEED_ADMIN_PASSWORD is required')
     expect(database.account.create).not.toHaveBeenCalled()
     expect(mocks.hashPassword).not.toHaveBeenCalled()
+  })
+})
+
+describe('seedBase', () => {
+  it('configures extended transaction timeouts and disconnects afterwards', async () => {
+    const $transaction = vi.fn().mockResolvedValue(undefined)
+    const $disconnect = vi.fn().mockResolvedValue(undefined)
+    vi.mocked(getDb).mockResolvedValue({ $transaction, $disconnect } as never)
+
+    await seedBase()
+
+    expect($transaction).toHaveBeenCalledWith(expect.any(Function), {
+      maxWait: 20_000,
+      timeout: 120_000,
+    })
+    expect($disconnect).toHaveBeenCalledTimes(1)
   })
 })
